@@ -23,11 +23,16 @@ export async function rpc(method, params, timeout = 9000) {
   }
   throw last;
 }
+// The free public node only takes small batches, so reads are split up and spaced out. With your own node they go in one call.
+let batch = own ? 100 : 10;
 export async function accounts(keys) {
   const out = [];
-  for (let i = 0; i < keys.length; i += 100) {
-    const { value } = await rpc('getMultipleAccounts', [keys.slice(i, i + 100).map(String), { encoding: 'base64', commitment: 'confirmed' }]);
-    out.push(...value.map((a) => a && { data: Buffer.from(a.data[0], 'base64'), owner: new w.PublicKey(a.owner), lamports: a.lamports, executable: a.executable }));
+  while (out.length < keys.length) {
+    const part = keys.slice(out.length, out.length + batch).map(String); let r;
+    try { r = await rpc('getMultipleAccounts', [part, { encoding: 'base64', commitment: 'confirmed' }]); }
+    catch (e) { if (e.code === 403 && part.length > 3) { batch = Math.max(3, Math.floor(part.length / 2)); await wait(400); continue; } throw e; }
+    out.push(...r.value.map((a) => a && { data: Buffer.from(a.data[0], 'base64'), owner: new w.PublicKey(a.owner), lamports: a.lamports, executable: a.executable }));
+    if (out.length < keys.length && !own) await wait(150);
   }
   return out;
 }
@@ -52,28 +57,32 @@ export function readLogs(logs) {
   return out;
 }
 
-/* ---------- live feed ---------- */
-export const feed = { up: false, seen: 0, events: 0, last: 0, host: null };
+/* ---------- live feed ----------
+   Follows the coins on the board one by one. Following $PUMP itself would be about 100 messages a second, nearly all of it noise. */
+export const feed = { up: false, seen: 0, events: 0, last: 0, following: 0 };
+let follow = () => {}, wanted = [];
+export const watch = (mints) => { wanted = mints; follow(); };
 const WSS = [own && own.replace(/^http/, 'ws'), 'wss://solana-rpc.publicnode.com'].filter(Boolean);
 export async function listen(on) {
-  for (let n = 0; ; n++) {
-    const url = WSS[n % WSS.length];
+  for (let round = 0; ; round++) {
+    const url = WSS[round % WSS.length];
     await new Promise((done) => {
-      let ws, quiet, over; const end = () => { if (over) return; over = true; clearInterval(quiet); feed.up = false; try { ws.close(); } catch { /* gone */ } done(); };
+      let ws, quiet, over, n = 1; const subs = new Map(), asked = new Map(); const end = () => { if (over) return; over = true; clearInterval(quiet); feed.up = false; follow = () => {}; try { ws.close(); } catch { /* gone */ } done(); };
       try { ws = new WebSocket(url); } catch { return end(); }
       let last = Date.now();
-      ws.onopen = () => ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'logsSubscribe', params: [{ mentions: [PUMP] }, { commitment: 'confirmed' }] }));
-      quiet = setInterval(() => { if (Date.now() - last > 45_000) end(); }, 9000);
+      const send = (method, params, mint) => { const id = n++; if (mint) asked.set(id, mint); ws.send(JSON.stringify({ jsonrpc: '2.0', id, method, params })); };
+      const sync = () => { if (ws.readyState !== 1) return; const want = new Set(wanted), have = new Set([...subs.keys(), ...asked.values()]); for (const m of want) if (!have.has(m)) send('logsSubscribe', [{ mentions: [m] }, { commitment: 'confirmed' }], m); for (const [m, id] of subs) if (!want.has(m)) { send('logsUnsubscribe', [id]); subs.delete(m); } feed.following = want.size; };
+      ws.onopen = () => { follow = sync; sync(); };
+      quiet = setInterval(() => { if (Date.now() - last > 180_000) end(); }, 15_000);
       ws.onmessage = ({ data }) => {
         last = Date.now(); let j; try { j = JSON.parse(data); } catch { return; }
-        if (j.error) return end();
-        if (j.id === 1) { feed.up = true; return; }
+        if (j.id) { const m = asked.get(j.id); asked.delete(j.id); if (m && !j.error) { subs.set(m, j.result); feed.up = true; } return; }
         const v = j.params?.result?.value; if (!v || v.err) return;
         feed.seen++; const got = readLogs(v.logs); if (!got.length) return;
         feed.events += got.length; feed.last = Date.now(); try { on(got, v.signature); } catch (e) { console.warn('event', e.message); }
       };
       ws.onerror = end; ws.onclose = end;
     });
-    await wait(Math.min(30_000, 1500 * (1 + (n % 6))));
+    await wait(Math.min(30_000, 1500 * (1 + (round % 6))));
   }
 }

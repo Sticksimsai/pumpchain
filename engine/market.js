@@ -1,6 +1,6 @@
 // Every $PUMP-paired coin on Pump: found through GeckoTerminal and the live feed, priced from the chain.
 import { getJson, cached, queue, wait } from './util.js';
-import { w, P, SDK, T, T22, PUMP, PUMP_KEY, ADDRESS, rpc, own, readLogs, accounts, tokenAmount } from './chain.js';
+import { w, P, SDK, T, T22, PUMP, PUMP_KEY, ADDRESS, rpc, own, watch, readLogs, accounts, tokenAmount } from './chain.js';
 
 export const usd = { pump: 0, sol: 0 }, start = { p: 0 }; // start.p is the price every new coin opens at
 const coins = new Map(), pools = new Map(), here = new Set();
@@ -75,7 +75,7 @@ export function applyCurve(c, b) {
   if (b.complete) c.progress = 1; else { c.progress = Math.max(0, Math.min(1, 1 - Number(b.realTokenReserves) / D6 / CURVE)); if (vt > 0) c.price = vq / vt; c.vq = vq / D6; c.vt = vt / D6; c.real = Number(b.realQuoteReserves) / D6; c.liq = (c.real * usd.pump) || c.liq; }
 }
 export async function curves(list = [...coins.values()]) {
-  const want = list.filter((c) => !c.done || !c.by).sort((a, b) => (b.by ? 0 : 1) - (a.by ? 0 : 1) || b.vol - a.vol).slice(0, 200), got = await accounts(want.map((c) => c.curve));
+  const want = list.filter((c) => !c.done || !c.by).sort((a, b) => (a.by ? 1 : 0) - (b.by ? 1 : 0) || b.vol - a.vol).slice(0, own ? 200 : 40), got = await accounts(want.map((c) => c.curve));
   want.forEach((c, i) => { if (!got[i]) { if (!c.price) coins.delete(c.mint); return; } try { applyCurve(c, SDK.decodeBondingCurve(got[i])); if (!c.pumpPair) coins.delete(c.mint); else trail(c); } catch { /* not a curve */ } });
 }
 
@@ -208,8 +208,12 @@ export const markHere = (m) => here.add(m);
 
 const USDC = new w.PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
 export async function wallet(address, extra = []) {
-  const me = new w.PublicKey(address), list = [...new Set([...extra, ...[...coins.values()].sort((a, b) => b.vol - a.vol).map((c) => c.mint)])].slice(0, 197);
+  const me = new w.PublicKey(address), list = [...new Set([...extra, ...[...coins.values()].sort((a, b) => b.vol - a.vol).filter((c) => c.holder).map((c) => c.mint)])].slice(0, own ? 150 : 37);
   const got = await accounts([me, T.getAssociatedTokenAddressSync(USDC, me, true), T.getAssociatedTokenAddressSync(PUMP_KEY, me, true, T22), ...list.map((m) => T.getAssociatedTokenAddressSync(new w.PublicKey(m), me, true, T22))]);
   const have = {}; list.forEach((m, i) => { const n = Number(tokenAmount(got[i + 3])) / D6; if (n > 0) have[m] = n; });
   return { sol: (got[0]?.lamports || 0) / 1e9, usdc: Number(tokenAmount(got[1])) / D6, pump: Number(tokenAmount(got[2])) / D6, have };
 }
+
+// The feed follows coins that pay holders first, then the busiest of the rest.
+let open = null; export const looking = (mint) => { open = mint; refollow(); };
+export function refollow() { const l = [...coins.values()].filter((c) => c.name && shown(c)).sort((a, b) => (b.holder ? 1 : 0) - (a.holder ? 1 : 0) || Math.max(b.bump, b.born) - Math.max(a.bump, a.born)).slice(0, 30).map((c) => c.mint); watch([...new Set([...(open ? [open] : []), ...l])]); }
