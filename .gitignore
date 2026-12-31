@@ -1,0 +1,5 @@
+node_modules/
+studio/toy/
+studio/out/
+studio/*.png
+.DS_Store

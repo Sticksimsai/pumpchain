@@ -1,0 +1,16 @@
+<body style="margin:0"><canvas id="c"></canvas>
+<script src="art.js"></script><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as T from 'three';import {SVGLoader} from './node_modules/three/examples/jsm/loaders/SVGLoader.js';import {RoomEnvironment} from './node_modules/three/examples/jsm/environments/RoomEnvironment.js';
+const ART=window.ART;const R=new T.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,alpha:true,preserveDrawingBuffer:true});R.setSize(1000,1000);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.NoToneMapping;
+const S=new T.Scene();S.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(R),.03).texture;
+const k=new T.DirectionalLight('#fff',2.3);k.position.set(-50,80,110);k.castShadow=true;k.shadow.mapSize.set(2048,2048);k.shadow.radius=5;Object.assign(k.shadow.camera,{left:-75,right:75,top:75,bottom:-75,near:1,far:400});k.shadow.normalBias=.5;S.add(k);const rim=new T.DirectionalLight('#b9ffd6',1.6);rim.position.set(80,30,-60);S.add(rim);
+const cam=new T.PerspectiveCamera(20,1,1,1000);cam.position.set(0,14,325);cam.lookAt(0,0,0);
+const mat=c=>new T.MeshPhysicalMaterial({color:c,roughness:.36,clearcoat:.7,clearcoatRoughness:.25,envMapIntensity:.62});
+let G;window.load=n=>{if(G)S.remove(G);G=new T.Group();const d=new SVGLoader().parse(ART[n].replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace(/<rect x="-60"[^>]*>/,''));let i=0;
+for(const p of d.paths){const s=p.userData.style;if(n==='CHEEZ'&&i<3&&s.fill==='#fff'){i++;continue}i++;const f=9+i*1.7;
+ if(s.fill&&s.fill!=='none')for(const sh of SVGLoader.createShapes(p)){const b=new T.Box2().setFromPoints(sh.getPoints()),sz=Math.min(b.max.x-b.min.x,b.max.y-b.min.y),bv=Math.min(3.2,sz*.22),dp=sz<14?5:Math.min(26,12+sz*.25);const g=new T.ExtrudeGeometry(sh,{depth:dp,bevelEnabled:true,bevelThickness:bv,bevelSize:bv*.9,bevelOffset:-bv*.9,bevelSegments:7,curveSegments:28});const m=new T.Mesh(g,mat(p.color));m.position.z=f-dp;G.add(m)}
+ if(s.stroke&&s.stroke!=='none')for(const q of p.subPaths){const pt=q.getSpacedPoints(60).map(v=>new T.Vector3(v.x,v.y,0));if(pt.length<2)continue;const r=s.strokeWidth/2,m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pt),90,r,14),mat(new T.Color().setStyle(s.stroke)));m.position.z=f-(r<2.2?-.3:4);G.add(m);for(const e of[pt[0],pt[pt.length-1]]){const c=new T.Mesh(new T.SphereGeometry(r,16,12),m.material);c.position.set(e.x,e.y,m.position.z);G.add(c)}}}
+G.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});const w=new T.Group();w.add(G);G.position.set(-50,50,-8);G.scale.y=-1;G.traverse(o=>{if(o.material)o.material.side=T.DoubleSide});G=w;S.add(G)};
+window.shot=(y,p=0)=>{G.rotation.set(p,y,0);R.render(S,cam);return R.domElement.toDataURL('image/png').slice(22)};window.ART=ART;window.names=Object.keys(ART);window.ok=1;
+</script>
