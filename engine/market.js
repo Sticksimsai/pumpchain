@@ -1,13 +1,13 @@
 // Every $PUMP-paired coin on Pump: found through GeckoTerminal and the live feed, priced from the chain.
 import { getJson, cached, queue } from './util.js';
-import { w, P, SDK, T, T22, PUMP, PUMP_KEY, ADDRESS, rpc, accounts, tokenAmount } from './chain.js';
+import { w, P, SDK, T, T22, PUMP, PUMP_KEY, ADDRESS, rpc, own, readLogs, accounts, tokenAmount } from './chain.js';
 
 export const usd = { pump: 0, sol: 0 }, start = { p: 0 }; // start.p is the price every new coin opens at
 const coins = new Map(), pools = new Map(), here = new Set();
-const SUPPLY = 1e9, CURVE = 793_100_000, MAX = 500, D6 = 1e6;
-const HIDE = new Set((process.env.HIDE_MINTS || '').split(/[\s,]+/).filter(Boolean));
+const SUPPLY = 1e9, CURVE = 793_100_000, MAX = 260, D6 = 1e6;
+const HIDE = new Set(globalThis.PUMPCHAIN?.hide || []);
 // Names that single out a group of people, or slurs. A launch board shouldn't put them on its front page.
-const RUDE = new RegExp([process.env.HIDE_WORDS, 'n[i1]gg', 'k[i1]ke', 'f[a4]gg?ot', 'hitler', 'nazi', '\\bjews?\\b', 'jewish', 'יהוד', 'retard', 'tranny', 'rape', 'child ?porn', 'epstein'].filter(Boolean).join('|'), 'i');
+const RUDE = new RegExp(['n[i1]gg', 'k[i1]ke', 'f[a4]gg?ot', 'hitler', 'nazi', '\\bjews?\\b', 'jewish', 'יהוד', 'retard', 'tranny', 'rape', 'child ?porn', 'epstein'].filter(Boolean).join('|'), 'i');
 const shown = (c) => !HIDE.has(c.mint) && !RUDE.test(`${c.name} ${c.symbol}`) && c.price > 0;
 const gt = queue(2300);
 const gecko = (path, first) => gt(() => getJson(`https://api.geckoterminal.com/api/v2/networks/solana/${path}`), first);
@@ -45,8 +45,8 @@ async function page(n, sort) {
 }
 let round = 0;
 export async function discover() {
-  const deep = round++ % 6 === 0;
-  for (const [s, n] of [['h24_volume_usd_desc', deep ? 6 : 2], ['h24_tx_count_desc', deep ? 6 : 2]]) for (let i = 1; i <= n; i++) await page(i, s).catch((e) => console.error('gecko', e.message));
+  const n = round++ === 0 ? 3 : round % 8 === 0 ? 5 : 1;
+  for (let i = 1; i <= n; i++) for (const s of i <= 3 ? ['h24_volume_usd_desc', 'h24_tx_count_desc'] : ['h24_volume_usd_desc']) { await page(i, s).catch((e) => console.warn('gecko', e.message)); tell('board'); }
 }
 
 /* ---------- the curve itself ---------- */
@@ -56,7 +56,7 @@ export function applyCurve(c, b) {
   if (b.complete) c.progress = 1; else { c.progress = Math.max(0, Math.min(1, 1 - Number(b.realTokenReserves) / D6 / CURVE)); if (vt > 0) c.price = vq / vt; c.vq = vq / D6; c.vt = vt / D6; c.real = Number(b.realQuoteReserves) / D6; c.liq = (c.real * usd.pump) || c.liq; }
 }
 export async function curves(list = [...coins.values()]) {
-  const want = list.filter((c) => !c.done || !c.by), got = await accounts(want.map((c) => c.curve));
+  const want = list.filter((c) => !c.done || !c.by).sort((a, b) => (b.by ? 0 : 1) - (a.by ? 0 : 1) || b.vol - a.vol).slice(0, 200), got = await accounts(want.map((c) => c.curve));
   want.forEach((c, i) => { if (!got[i]) { if (!c.price) coins.delete(c.mint); return; } try { applyCurve(c, SDK.decodeBondingCurve(got[i])); if (!c.pumpPair) coins.delete(c.mint); else trail(c); } catch { /* not a curve */ } });
 }
 
@@ -65,7 +65,7 @@ export const ipfs = (u) => { const m = /(?:ipfs:\/\/|\/ipfs\/)([A-Za-z0-9]{40,}[
 const safeUrl = (u) => { try { const x = new URL(/^https?:/.test(u) ? u : `https://${u}`); return /^https?:$/.test(x.protocol) ? x.href.slice(0, 300) : null; } catch { return null; } };
 export async function describe(c, uri) {
   // Only read metadata from ordinary public hosts, never from an address inside our own network.
-  const u = ipfs(uri); if (!u || !/^https:\/\/([a-z0-9-]+\.)+[a-z]{2,}\//i.test(u) || /(^|\.)(internal|local|localhost|onrender\.com)$/i.test(new URL(u).hostname)) return;
+  const u = ipfs(uri); if (!u || !/^https:\/\/([a-z0-9-]+\.)+[a-z]{2,}\//i.test(u) || /(^|\.)(internal|local|localhost)$/i.test(new URL(u).hostname)) return;
   const r = await fetch(u, { signal: AbortSignal.timeout(9000), redirect: 'error' }); if (!r.ok || Number(r.headers.get('content-length')) > 60_000) return;
   const j = JSON.parse((await r.text()).slice(0, 60_000));
   c.img ||= ipfs(j.image); c.about = String(j.description || '').slice(0, 600); c.x = j.twitter ? safeUrl(j.twitter) : null; c.web = j.website ? safeUrl(j.website) : null; c.tg = j.telegram ? safeUrl(j.telegram) : null; c.told = true;
@@ -133,12 +133,12 @@ export async function detail(mint) {
   }
   const [info, holders, vault, old] = await Promise.all([
     c.told && c.hold ? null : cached(`i:${mint}`, 300_000, () => gecko(`tokens/${mint}/info`, true)).catch(() => null),
-    cached(`h:${mint}`, 45_000, () => top(c)).catch(() => []), cached(`v:${mint}`, 30_000, () => vaultOf(mint)).catch(() => null),
+    (own ? cached(`h:${mint}`, 45_000, () => top(c)) : Promise.resolve([])).catch(() => []), cached(`v:${mint}`, 30_000, () => vaultOf(mint)).catch(() => null),
     c.trades.length >= 25 ? [] : cached(`t:${mint}`, 30_000, () => past(c)).catch(() => []),
   ]);
-  const a = info?.data?.attributes; if (a) { c.hold = a.holders?.count || c.hold; c.about ||= String(a.description || '').slice(0, 600); c.x ||= a.twitter_handle ? `https://x.com/${encodeURIComponent(a.twitter_handle)}` : null; c.web ||= a.websites?.[0] ? safeUrl(a.websites[0]) : null; if (/^https:/.test(a.image_url || '')) c.img ||= a.image_url; c.told = true; }
+  const a = info?.data?.attributes; if (a) { c.hold = a.holders?.count || c.hold; c.split = a.holders?.distribution_percentage || null; c.about ||= String(a.description || '').slice(0, 600); c.x ||= a.twitter_handle ? `https://x.com/${encodeURIComponent(a.twitter_handle)}` : null; c.web ||= a.websites?.[0] ? safeUrl(a.websites[0]) : null; if (/^https:/.test(a.image_url || '')) c.img ||= a.image_url; c.told = true; }
   const have = new Set(c.trades.map((x) => x.x));
-  return { usd, ...slim(c), about: c.about || '', links: { x: c.x, web: c.web, tg: c.tg }, by: c.maker || (c.holder ? null : c.by), hold: c.hold || null, vault, vq: c.vq, vt: c.vt, real: c.real, trades: [...c.trades, ...old.filter((x) => !have.has(x.x))].slice(0, 60), pays: c.pays, holders };
+  return { usd, ...slim(c), about: c.about || '', links: { x: c.x, web: c.web, tg: c.tg }, by: c.maker || (c.holder ? null : c.by), hold: c.hold || null, split: c.split || null, vault, vq: c.vq, vt: c.vt, real: c.real, trades: [...c.trades, ...old.filter((x) => !have.has(x.x))].slice(0, 60), pays: c.pays, holders };
 }
 async function past(c) {
   const pool = c.gt || c.pool || c.curve, j = await gecko(`pools/${pool}/trades`, true);
@@ -176,15 +176,15 @@ export async function remember() {
     if (seen.has(`h${signature}`)) continue;
     const t = await rpc('getTransaction', [signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }]).catch(() => null); if (!t) continue;
     seen.add(`h${signature}`);
-    const { readLogs } = await import('./chain.js');
     for (const { kind, e } of readLogs(t.meta?.logMessages)) if (kind === 'create' && String(e.quoteMint) === PUMP) { const m = String(e.mint); here.add(m); const c = add(m, { name: e.name, symbol: e.symbol, maker: String(e.user), born: (blockTime || 0) * 1000 || Date.now() }); describe(c, e.uri).catch(() => {}); }
   }
 }
 export const markHere = (m) => here.add(m);
 
-export async function wallet(address) {
-  const [sol, a, b] = await Promise.all([rpc('getBalance', [address, { commitment: 'confirmed' }]), ...[T.TOKEN_PROGRAM_ID, T22].map((p) => rpc('getTokenAccountsByOwner', [address, { programId: String(p) }, { encoding: 'jsonParsed', commitment: 'confirmed' }]))]);
-  const tok = {}; for (const { account } of [...a.value, ...b.value]) { const i = account.data.parsed.info; if (Number(i.tokenAmount.amount) > 0) tok[i.mint] = (tok[i.mint] || 0) + Number(i.tokenAmount.uiAmountString); }
-  const mine = Object.entries(tok).filter(([m]) => coins.has(m)).map(([m, n]) => ({ ...slim(coins.get(m)), have: n }));
-  return { sol: sol.value / 1e9, usdc: tok.EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v || 0, pump: tok[PUMP] || 0, coins: mine, raw: Object.fromEntries(Object.entries(tok).filter(([m]) => m !== PUMP).slice(0, 400)) };
+const USDC = new w.PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+export async function wallet(address, extra = []) {
+  const me = new w.PublicKey(address), list = [...new Set([...extra, ...[...coins.values()].sort((a, b) => b.vol - a.vol).map((c) => c.mint)])].slice(0, 197);
+  const got = await accounts([me, T.getAssociatedTokenAddressSync(USDC, me, true), T.getAssociatedTokenAddressSync(PUMP_KEY, me, true, T22), ...list.map((m) => T.getAssociatedTokenAddressSync(new w.PublicKey(m), me, true, T22))]);
+  const have = {}; list.forEach((m, i) => { const n = Number(tokenAmount(got[i + 3])) / D6; if (n > 0) have[m] = n; });
+  return { sol: (got[0]?.lamports || 0) / 1e9, usdc: Number(tokenAmount(got[1])) / D6, pump: Number(tokenAmount(got[2])) / D6, have };
 }

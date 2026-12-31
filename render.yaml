@@ -5,11 +5,5 @@ services:
     staticPublishPath: ./public
     routes:
       - type: rewrite
-        source: /x/rpc
-        destination: https://api.mainnet-beta.solana.com/
-      - type: rewrite
-        source: /x/ipfs
-        destination: https://pump.fun/api/ipfs
-      - type: rewrite
         source: /*
         destination: /index.html

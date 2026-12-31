@@ -1,15 +1,16 @@
 // Solana: account reads, sending, and a live feed of every trade on $PUMP-paired coins.
-import { createRequire } from 'node:module';
-import WebSocket from 'ws';
+import * as w from '@solana/web3.js';
+import * as P from '@pump-fun/pump-sdk';
+import * as T from '@solana/spl-token';
+import BN from 'bn.js';
 import { getJson, wait } from './util.js';
 
-export const require = createRequire(import.meta.url);
-export const w = require('@solana/web3.js'), P = require('@pump-fun/pump-sdk'), T = require('@solana/spl-token'), BN = require('bn.js');
+export { w, P, T, BN };
 export const PUMP = 'pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn', PUMP_KEY = new w.PublicKey(PUMP);
 export const SDK = P.PUMP_SDK, T22 = T.TOKEN_2022_PROGRAM_ID;
 export const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const own = process.env.SOLANA_RPC_URL;
-const RPCS = [own, 'https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com'].filter(Boolean);
+export const own = globalThis.PUMPCHAIN?.rpc || '';
+const RPCS = [own, 'https://solana-rpc.publicnode.com'].filter(Boolean);
 const FINAL = new Set([-32002, -32003, -32602]); // a real answer, so asking someone else would only hide it
 export async function rpc(method, params, timeout = 9000) {
   let last;
@@ -18,7 +19,7 @@ export async function rpc(method, params, timeout = 9000) {
       const j = await getJson(url, { body: { jsonrpc: '2.0', id: 1, method, params }, timeout });
       if (j.error) throw Object.assign(new Error(j.error.message), { rpc: j.error.code, data: j.error.data });
       return j.result;
-    } catch (e) { if (FINAL.has(e.rpc)) throw e; last = e; }
+    } catch (e) { if (FINAL.has(e.rpc)) throw e; last = e; if (e.code === 429 && !own) { await wait(1200); try { const j = await getJson(url, { body: { jsonrpc: '2.0', id: 1, method, params }, timeout }); if (!j.error) return j.result; } catch (again) { last = again; } } }
   }
   throw last;
 }
@@ -53,25 +54,25 @@ export function readLogs(logs) {
 
 /* ---------- live feed ---------- */
 export const feed = { up: false, seen: 0, events: 0, last: 0, host: null };
-const WSS = [process.env.SOLANA_WS_URL || (own && own.replace(/^http/, 'ws')), 'wss://api.mainnet-beta.solana.com', 'wss://solana-rpc.publicnode.com'].filter(Boolean);
+const WSS = [own && own.replace(/^http/, 'ws'), 'wss://solana-rpc.publicnode.com'].filter(Boolean);
 export async function listen(on) {
   for (let n = 0; ; n++) {
     const url = WSS[n % WSS.length];
     await new Promise((done) => {
-      let ws, beat, quiet; const end = () => { clearInterval(beat); clearInterval(quiet); feed.up = false; try { ws.terminate(); } catch { /* gone */ } done(); };
-      try { ws = new WebSocket(url, { handshakeTimeout: 10_000 }); } catch { return end(); }
+      let ws, quiet, over; const end = () => { if (over) return; over = true; clearInterval(quiet); feed.up = false; try { ws.close(); } catch { /* gone */ } done(); };
+      try { ws = new WebSocket(url); } catch { return end(); }
       let last = Date.now();
-      ws.on('open', () => { ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'logsSubscribe', params: [{ mentions: [PUMP] }, { commitment: 'confirmed' }] })); beat = setInterval(() => ws.ping(), 20_000); });
-      quiet = setInterval(() => { if (Date.now() - last > 90_000) end(); }, 15_000);
-      ws.on('message', (m) => {
-        last = Date.now(); let j; try { j = JSON.parse(m); } catch { return; }
+      ws.onopen = () => ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'logsSubscribe', params: [{ mentions: [PUMP] }, { commitment: 'confirmed' }] }));
+      quiet = setInterval(() => { if (Date.now() - last > 45_000) end(); }, 9000);
+      ws.onmessage = ({ data }) => {
+        last = Date.now(); let j; try { j = JSON.parse(data); } catch { return; }
         if (j.error) return end();
-        if (j.id === 1) { feed.up = true; feed.host = new URL(url).host.replace(/^.*(helius|quiknode|alchemy).*$/, '$1'); return; }
+        if (j.id === 1) { feed.up = true; return; }
         const v = j.params?.result?.value; if (!v || v.err) return;
         feed.seen++; const got = readLogs(v.logs); if (!got.length) return;
-        feed.events += got.length; feed.last = Date.now(); try { on(got, v.signature); } catch (e) { console.error('event', e.message); }
-      });
-      ws.on('error', () => {}); ws.on('close', end);
+        feed.events += got.length; feed.last = Date.now(); try { on(got, v.signature); } catch (e) { console.warn('event', e.message); }
+      };
+      ws.onerror = end; ws.onclose = end;
     });
     await wait(Math.min(30_000, 1500 * (1 + (n % 6))));
   }

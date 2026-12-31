@@ -1,16 +1,16 @@
 // Quotes, trades and launches. Everything is built here, rehearsed against the live chain, and signed only by the visitor's wallet.
-import crypto from 'node:crypto';
+import bs58 from 'bs58';
+import { ed25519 as ed } from '@noble/curves/ed25519';
 import { getJson, cached, bad } from './util.js';
-import { w, P, SDK, T, BN, T22, PUMP, PUMP_KEY, ADDRESS, require, rpc, accounts, tokenAmount } from './chain.js';
+import { w, P, SDK, T, BN, T22, PUMP, PUMP_KEY, ADDRESS, rpc, accounts, tokenAmount } from './chain.js';
 import * as M from './market.js';
 
-const bs58 = require('bs58').default || require('bs58');
 const SOL = 'So11111111111111111111111111111111111111112', USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 export const PAY = { PUMP: [PUMP, 6], SOL: [SOL, 9], USDC: [USDC, 6] };
 const PRICE = 150_000; // priority fee, micro-lamports per compute unit
-const jup = (path, body) => getJson(`https://api.jup.ag/swap/v1/${path}`, { body, headers: process.env.JUPITER_API_KEY ? { 'x-api-key': process.env.JUPITER_API_KEY } : {}, timeout: 12_000 });
+const jup = (path, body) => getJson(`https://api.jup.ag/swap/v1/${path}`, { body, timeout: 12_000 });
 const pending = new Map();
-const hold = (x) => { const now = Date.now(); for (const [k, p] of pending) if (p.until < now) pending.delete(k); if (pending.size > 1000) throw bad('Very busy right now. Try again in a minute.', 503); const id = crypto.randomBytes(16).toString('hex'); pending.set(id, { until: now + 300_000, ...x }); return id; };
+const hold = (x) => { const now = Date.now(); for (const [k, p] of pending) if (p.until < now) pending.delete(k); if (pending.size > 1000) throw bad('Very busy right now. Try again in a minute.', 503); const id = String(Math.random()).slice(2) + now; pending.set(id, { until: now + 300_000, ...x }); return id; };
 const b64 = (tx) => Buffer.from(tx.serialize()).toString('base64');
 const key = (a) => { if (!ADDRESS.test(a || '')) throw bad('Connect a wallet first.'); return new w.PublicKey(a); };
 
@@ -77,7 +77,7 @@ function explain(err, logs = []) {
 }
 async function rehearse(tx, owner) {
   const { value: v } = await rpc('simulateTransaction', [tx, { encoding: 'base64', sigVerify: false, replaceRecentBlockhash: true, commitment: 'confirmed', ...(owner ? { accounts: { encoding: 'base64', addresses: [String(owner)] } } : {}) }], 15_000);
-  if (v.err) { console.error('rehearsal', JSON.stringify(v.err), (v.logs || []).filter((l) => /Error|error|fail/i.test(l)).slice(-4).join(' | ')); throw explain(v.err, v.logs); }
+  if (v.err) { console.warn('rehearsal', JSON.stringify(v.err), (v.logs || []).filter((l) => /Error|error|fail/i.test(l)).slice(-4).join(' | ')); throw explain(v.err, v.logs); }
   return v;
 }
 async function curveIxs(s, user, side, amount, quoteAmount, bps) {
@@ -111,25 +111,30 @@ export async function trade(b) {
 /* ---------- launching ---------- */
 const text = (v) => String(v ?? '').replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ').trim();
 const link = (v, what) => { const t = text(v); if (!t) return ''; try { const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`); if (u.protocol.startsWith('http') && u.hostname.includes('.')) return u.href.slice(0, 200); } catch { /* below */ } throw bad(`That ${what} link doesn’t look right.`); };
-const KIND = [[/^\x89PNG/, 'png'], [/^\xff\xd8\xff/, 'jpeg'], [/^GIF8/, 'gif'], [/^RIFF.{4}WEBP/s, 'webp']];
-export async function upload(b, site) {
-  const raw = Buffer.from(String(b.image || '').replace(/^data:[^,]*,/, ''), 'base64'), type = KIND.find(([re]) => re.test(raw.subarray(0, 12).toString('latin1')))?.[1];
-  if (!type) throw bad('Add a PNG, JPG, GIF or WebP picture.'); if (raw.length > 5_000_000) throw bad('Keep the picture under 5 MB.');
-  const name = text(b.name), symbol = text(b.symbol).replace(/^\$/, '').toUpperCase();
-  if (!name || Buffer.byteLength(name) > 32) throw bad('Give the coin a name of up to 32 characters.');
-  if (!symbol || Buffer.byteLength(symbol) > 10 || /\s/.test(symbol)) throw bad('Give the coin a ticker of up to 10 characters, with no spaces.');
-  const description = text(b.about).slice(0, 500), twitter = link(b.x, 'X'), website = link(b.web, 'website'), telegram = link(b.tg, 'Telegram'), file = new Blob([raw], { type: `image/${type}` });
-  const meta = { name, symbol, description, showName: true, createdOn: site, ...(twitter && { twitter }), ...(website && { website }), ...(telegram && { telegram }) };
-  if (process.env.PINATA_JWT) {
-    const pin = async (path, body, headers) => { const r = await fetch(`https://api.pinata.cloud/pinning/${path}`, { method: 'POST', headers: { authorization: `Bearer ${process.env.PINATA_JWT}`, ...headers }, body, signal: AbortSignal.timeout(25_000) }); if (!r.ok) throw new Error(`pinata ${r.status}`); return (await r.json()).IpfsHash; };
-    const f = new FormData(); f.append('file', file, `coin.${type}`); const image = `https://ipfs.io/ipfs/${await pin('pinFileToIPFS', f)}`;
-    return { uri: `https://ipfs.io/ipfs/${await pin('pinJSONToIPFS', JSON.stringify({ pinataContent: { ...meta, image } }), { 'content-type': 'application/json' })}`, image, name, symbol };
-  }
-  const f = new FormData(); f.append('file', file, `coin.${type}`); for (const [k, v] of Object.entries({ ...meta, showName: 'true' })) f.append(k, v);
-  const r = await fetch('https://pump.fun/api/ipfs', { method: 'POST', body: f, headers: { 'user-agent': 'Mozilla/5.0', origin: 'https://pump.fun' }, signal: AbortSignal.timeout(25_000) }), body = await r.text();
-  let j; try { j = JSON.parse(body); } catch { /* not json */ }
-  if (!r.ok || !j?.metadataUri) { console.error('ipfs', r.status, body.slice(0, 160)); throw bad('The picture couldn’t be stored just now. Nothing was charged. Try again in a minute.', 502); }
-  return { uri: j.metadataUri, image: j.metadata?.image || null, name, symbol };
+/* Pictures and token details live on Arweave: permanent, and free for small files (ArDrive Turbo, up to about 100 KB each).
+   Each upload is an ANS-104 data item signed by a throwaway key, so no wallet prompt and no account. */
+const utf = (x) => new TextEncoder().encode(x), sha384 = async (b) => new Uint8Array(await crypto.subtle.digest('SHA-384', b)), join = (...a) => Buffer.concat(a.map((x) => Buffer.from(x)));
+async function deep(x) {
+  if (!Array.isArray(x)) return sha384(join(await sha384(utf(`blob${x.length}`)), await sha384(x)));
+  let h = await sha384(utf(`list${x.length}`)); for (const y of x) h = await sha384(join(h, await deep(y))); return h;
+}
+const zig = (n) => { const o = []; let m = n * 2; do { let b = m & 127; m = Math.floor(m / 128); if (m) b |= 128; o.push(b); } while (m); return o; };
+export async function store(data, type) {
+  const k = w.Keypair.generate(), list = [['Content-Type', type], ['App-Name', 'PumpChain']].map(([a, b]) => [utf(a), utf(b)]);
+  const tags = join(zig(list.length), ...list.flatMap(([a, b]) => [zig(a.length), a, zig(b.length), b]), [0]), le = (n) => { const b = Buffer.alloc(8); b.writeUInt32LE(n); return b; };
+  const msg = await deep([utf('dataitem'), utf('1'), utf('2'), k.publicKey.toBytes(), new Uint8Array(), new Uint8Array(), tags, data]);
+  const priv = await crypto.subtle.importKey('pkcs8', join(Buffer.from('302e020100300506032b657004220420', 'hex'), k.secretKey.slice(0, 32)), 'Ed25519', false, ['sign']).catch(() => null);
+  const sig = priv ? new Uint8Array(await crypto.subtle.sign('Ed25519', priv, msg)) : ed.sign(msg, k.secretKey.slice(0, 32));
+  const item = join([2, 0], sig, k.publicKey.toBytes(), [0, 0], le(list.length), le(tags.length), tags, data), id = Buffer.from(await crypto.subtle.digest('SHA-256', sig)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const r = await fetch('https://upload.ardrive.io/v1/tx', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: item, signal: AbortSignal.timeout(30_000) }), t = await r.text();
+  if (!r.ok) { console.warn('arweave', r.status, t.slice(0, 200)); throw bad('The picture couldn’t be stored just now. Nothing was charged. Try again in a minute.', 502); }
+  return `https://arweave.net/${JSON.parse(t).id || id}`;
+}
+export async function upload(b, site) { // b.image: Uint8Array under 100 KB, b.type: its mime type
+  const name = text(b.name), symbol = text(b.symbol).replace(/^\$/, '').toUpperCase(), description = text(b.about).slice(0, 500), twitter = link(b.x, 'X'), website = link(b.web, 'website'), telegram = link(b.tg, 'Telegram');
+  if (!b.image?.length) throw bad('Add a picture first.');
+  const image = await store(b.image, b.type), uri = await store(utf(JSON.stringify({ name, symbol, description, image, showName: true, createdOn: site, ...(twitter && { twitter }), ...(website && { website }), ...(telegram && { telegram }) })), 'application/json');
+  return { uri, image };
 }
 const canLaunch = ({ global: g }) => g.isHolderRewardEnabled && g.creatorFeeConfigurable && g.createV2Enabled !== false;
 export const terms = async () => { const s = await settings(), c = P.newBondingCurve(s.global, PUMP_KEY, s.quoteControl, new BN(100), true); return { open: Boolean(canLaunch(s)), maxCut: Math.min(300, Number(s.global.maxConfigurableCreatorFeeBps)) / 1e4, vq: Number(c.virtualQuoteReserves) / 1e6, vt: Number(c.virtualTokenReserves) / 1e6 }; };

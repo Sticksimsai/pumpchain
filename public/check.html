@@ -1,17 +1,24 @@
-<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Checks</title><pre id="o"></pre><script>
-const o=document.querySelector('#o'),P='pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn',log=(n,x)=>o.append(n+': '+String(x).slice(0,420)+'\n\n');
-const rpc=b=>({method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,...b})});
-const t=async(n,u,i)=>{const s=Date.now();try{const r=await fetch(u,i);log(n+' '+r.status+' '+(Date.now()-s)+'ms',await r.text())}catch(e){log(n+' FAILED',e.message)}};
-(async()=>{
-await t('rpc proxy','/x/rpc',rpc({method:'getSlot'}));
-await t('rpc mainnet direct','https://api.mainnet-beta.solana.com',rpc({method:'getSlot'}));
-await t('rpc publicnode','https://solana-rpc.publicnode.com',rpc({method:'getSlot'}));
-await t('publicnode largest','https://solana-rpc.publicnode.com',rpc({method:'getTokenLargestAccounts',params:[P]}));
-await t('publicnode owner tokens','https://solana-rpc.publicnode.com',rpc({method:'getTokenAccountsByOwner',params:['11111111111111111111111111111111',{programId:'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'},{encoding:'jsonParsed'}]}));
-await t('gecko','https://api.geckoterminal.com/api/v2/networks/solana/tokens/'+P);
-await t('jup quote','https://api.jup.ag/swap/v1/quote?inputMint=So11111111111111111111111111111111111111112&outputMint='+P+'&amount=100000000&slippageBps=100');
-await t('jup lite','https://lite-api.jup.ag/swap/v1/quote?inputMint=So11111111111111111111111111111111111111112&outputMint='+P+'&amount=100000000&slippageBps=100');
-await t('ipfs proxy, empty post','/x/ipfs',{method:'POST',body:new FormData()});
-await t('ipfs direct, empty post','https://pump.fun/api/ipfs',{method:'POST',body:new FormData()});
-for(const u of['wss://api.mainnet-beta.solana.com','wss://solana-rpc.publicnode.com'])await new Promise(d=>{let n=0,s='';const w=new WebSocket(u);w.onopen=()=>w.send(JSON.stringify({jsonrpc:'2.0',id:1,method:'logsSubscribe',params:[{mentions:[P]},{commitment:'confirmed'}]}));w.onmessage=m=>{n++;if(n<3||m.data.includes('Program data')&&!s.includes('data'))s+=m.data.slice(0,90)+(m.data.match(/Program data: .{16}/g)||[]).join('|')+' '};w.onerror=()=>s+='error ';setTimeout(()=>{w.close();log('ws '+u+' messages '+n,s);d()},9000)});
-log('DONE','')})()</script>
+<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Checks</title><pre id="o" style="white-space:pre-wrap"></pre><script src="/engine.js"></script><script>
+const o=document.querySelector('#o'),log=(n,x)=>o.append(n+': '+(typeof x==='string'?x:JSON.stringify(x)||'').slice(0,900)+'\n\n'),E=ENGINE,zz=ms=>new Promise(r=>setTimeout(r,ms));
+const warn=console.warn;console.warn=(...a)=>{o.append('  warn '+a.join(' ').slice(0,300)+'\n')};
+const t=async(n,f)=>{const s=Date.now();try{const r=await f();log(n+' ok '+(Date.now()-s)+'ms',r);return r}catch(e){log(n+' FAILED '+(Date.now()-s)+'ms',e.message)}};
+const got={},tr=[];E.run((k,x)=>{got[k]=(got[k]||0)+1;if(k==='trade'&&tr.length<200)tr.push(x)});
+(async()=>{await t('terms',()=>E.terms());await zz(16000);
+const b=E.board();log('board',{usd:b.usd,total:b.total,vol:b.vol,shown:b.coins.length,feed:E.feed,got});log('first',b.coins.slice(0,4).map(c=>({...c,k:c.k.length})));
+const live=tr.filter(x=>!x.d),grad=tr.filter(x=>x.d);log('trades',tr.slice(0,3));
+const c=(live[0]?.m)||b.coins.find(c=>!c.d&&c.h)?.m,g=grad[0]?.m||b.coins.find(c=>c.d)?.m;
+const d=await t('detail curve',()=>E.detail(c).then(d=>({...d,k:0,trades:d.trades.length,t0:d.trades[0]})));
+await t('candles',()=>E.candles(c,'5').then(l=>[l.length,l.at(-1),l.at(-2),'price now',E.slim(c)?.p]));
+await t('detail grad',()=>E.detail(g).then(d=>({...d,k:0,trades:d.trades.length,t0:d.trades[0]})));
+for(const [m,p,a] of [[c,'PUMP',5000],[c,'SOL',.1],[g,'PUMP',5000],[g,'USDC',10]])await t('quote buy '+p,()=>E.quote({mint:m,side:'buy',pay:p,amount:a}));
+await t('quote sell',()=>E.quote({mint:c,side:'sell',pay:'PUMP',amount:100000}));
+const who=[...new Set(tr.filter(x=>x.b).map(x=>x.w))].slice(0,10);let rich,sol;for(const w of who){const x=await E.wallet(w,[c]).catch(e=>log('wallet',e.message));if(x){if(x.pump>5000&&x.sol>.05&&!rich)rich=w;if(x.sol>.4&&!sol)sol=w;if(!rich||!sol)await zz(700);else break}}
+log('rehearsal wallets',{rich:!!rich,sol:!!sol,n:who.length});const cut=r=>({via:r.via,out:r.out,least:r.least,usd:r.usd,cost:r.cost,bytes:r.tx.length*3/4|0});
+if(rich){await t('trade curve PUMP',()=>E.trade({wallet:rich,mint:c,side:'buy',pay:'PUMP',amount:1000}).then(cut));}
+if(sol){await t('trade curve SOL',()=>E.trade({wallet:sol,mint:c,side:'buy',pay:'SOL',amount:.05}).then(cut));await t('trade grad SOL',()=>E.trade({wallet:sol,mint:g,side:'buy',pay:'SOL',amount:.05}).then(cut))}
+const seller=tr.find(x=>x.b&&!x.d);if(seller)for(const p of['PUMP','SOL'])await t('trade sell to '+p,async()=>{const h=await E.wallet(seller.w,[seller.m]);return cut(await E.trade({wallet:seller.w,mint:seller.m,side:'sell',pay:p,amount:(h.have[seller.m]||0)*.5}))});
+const L={name:'Rehearsal Coin',symbol:'TEST',cut:1,uri:'https://arweave.net/'+'a'.repeat(43)};const cl=r=>r.swap?{swap:{...r.swap,tx:r.swap.tx.length}}:{got:r.got,sol:r.sol,bytes:r.tx.length*3/4|0};
+if(rich||sol)await t('launch',()=>E.launch({...L,wallet:rich||sol}).then(cl));if(rich)await t('launch + first buy',()=>E.launch({...L,wallet:rich,buy:2000}).then(cl));if(sol)await t('launch, short on PUMP',()=>E.launch({...L,wallet:sol,buy:9e5}).then(cl));
+await t('arweave info',()=>fetch('https://upload.ardrive.io/v1/info').then(r=>r.text()));
+if(location.hash==='#store')await t('arweave store',()=>E.store(new TextEncoder().encode('PumpChain upload check'),'text/plain'));
+log('DONE',{got,feed:E.feed})})()</script>
