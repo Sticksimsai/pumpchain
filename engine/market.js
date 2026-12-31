@@ -157,7 +157,7 @@ export async function detail(mint, on = () => {}) {
     cached(`v:${mint}`, 30_000, () => vaultOf(mint)).then((v) => { vault = v; }), enrich([c]),
     cached(`t:${mint}`, 30_000, () => past(c)).then((v) => { old = v; }),
     own ? cached(`h:${mint}`, 45_000, () => top(c)).then((v) => { holders = v; }) : null,
-    cached(`i:${mint}`, 300_000, () => gecko(`tokens/${mint}/info`, true)).then((info) => { const a = info?.data?.attributes; if (!a) return; c.hold = a.holders?.count || c.hold; c.split = a.holders?.distribution_percentage || null; c.about ||= String(a.description || '').slice(0, 600); c.x ||= a.twitter_handle ? `https://x.com/${encodeURIComponent(a.twitter_handle)}` : null; c.web ||= a.websites?.[0] ? safeUrl(a.websites[0]) : null; if (/^https:/.test(a.image_url || '')) c.img ||= a.image_url; }),
+    cached(`i:${mint}`, 300_000, () => gecko(`tokens/${mint}/info`, true)).then((info) => { const a = info?.data?.attributes; if (!a) return; c.hold = a.holders?.count || c.hold; c.split = a.holders?.distribution_percentage || null; c.about ||= String(a.description || '').slice(0, 600); c.x ||= a.twitter_handle ? safeUrl(`https://x.com/${a.twitter_handle}`) : null; c.web ||= a.websites?.[0] ? safeUrl(a.websites[0]) : null; if (/^https:/.test(a.image_url || '')) c.img ||= a.image_url; }),
   ].filter(Boolean).map((p) => p.then(() => on(full())).catch((e) => console.warn('detail', e.message)));
   Promise.all(jobs); return full();
 }
