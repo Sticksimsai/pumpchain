@@ -15,8 +15,8 @@ It's a static site with no build step. Serve `public/` and send unknown paths to
 - `public/index.html`: markup and styles
 - `public/app.js`: market model, board, coin pages, trading, launch, wallet popup, routing
 - `public/docs.js`: docs content
-- `public/media`: characters, films and clips
-- `studio`: source for the characters, films and soundtracks
+- `public/media`: coin photos, films and clips
+- `studio`: source for the photos, films and soundtracks
 - `render.yaml`: static site setup for Render
 
 ## Going live

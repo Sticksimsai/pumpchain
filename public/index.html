@@ -4,9 +4,9 @@
 <script>/* clean URLs on your own domain, #links inside Claude or from a file */
 window.CLEAN=/^http/.test(location.protocol)&&!/claude|anthropic/.test(location.hostname);if(CLEAN)document.write('<base href="/">')</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-9 -8 66 64'%3E%3Crect x='-9' y='-8' width='66' height='64' rx='16' fill='%2386efac'/%3E%3Cg transform='translate(3 0)'%3E%3Cpath fill='%2310231a' d='M12.800 4h15.800a15.500 15.500 0 0 1 -2.400 31h-6.200l-1.500 9H6.500Z'/%3E%3Cpath fill='%2386efac' d='M26 10.500 16.500 20h5l-1.200 7.500h7.500L29 20h5Z'/%3E%3C/g%3E%3C/svg%3E">
-<meta name="claude:search" content="PumpChain, a token launchpad site built on top of Pump.fun where every coin is paired with $PUMP and trading fees go to holders. Browse a live board where traded coins shake, flash yellow and jump to the top, open coin pages with a chart, live trades, holders and token info, launch a coin, watch three short films and read the docs. Dark ground, mint green panels, 3D toy characters.">
+<meta name="claude:search" content="PumpChain, a token launchpad site built on top of Pump.fun where every coin is paired with $PUMP and trading fees go to holders. Browse a live board where traded coins shake, flash yellow and jump to the top, open coin pages with a chart, live trades, holders and token info, launch a coin, watch three short films and read the docs. Dark ground, mint green panels, real animal meme photos.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=Anton&display=swap">
 <style>
 :root{--bg:#15161b;--panel:#1c1e25;--up2:#262932;--line:#2e313c;--ink:#f4f6f4;--mut:#a0a6b3;--mint:#86efac;--green:#4ade80;--red:#ff8080;--dk:#10231a;--yel:#ffe14a}
 *{box-sizing:border-box;min-width:0}
@@ -130,7 +130,7 @@ tr.in td{animation:slide .5s}tr.in.b{animation:bb 1.2s}tr.in.s{animation:ss 1.2s
 dl{margin:0;font-size:14.5px}dl div{display:flex;justify-content:space-between;gap:12px;padding:5px 0}dt{color:var(--mut)}dd{margin:0;text-align:right;overflow-wrap:anywhere}
 .trade dl{margin:12px 0}.trade .btn.w,.w{width:100%;min-height:54px;font-size:17px}.sellb{background:var(--red);color:#2b0808}.sellb:hover{background:#ffa3a3}
 .pay2{background:var(--mint);color:var(--dk);padding:18px;border-radius:20px}.pay2 b.n{display:block;font:600 34px/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.04em;margin:4px 0}.pay2 p{font-size:14.5px}
-.info{padding:18px}.info h3{margin-bottom:8px}.info button{color:var(--mint);min-height:32px}
+.info{padding:18px}.info h3{margin-bottom:8px}.meme{position:relative;margin:-18px -18px 18px;aspect-ratio:1;border-radius:20px 20px 0 0;overflow:hidden}.meme img{width:100%;height:100%;object-fit:cover;display:block}.meme b{position:absolute;left:4%;right:4%;top:3%;text-align:center;font:400 clamp(34px,3.1vw,46px)/1.05 Anton,Impact,sans-serif;text-transform:uppercase;color:#fff;-webkit-text-stroke:6px #000;paint-order:stroke fill;overflow-wrap:anywhere}.meme b+b{top:auto;bottom:4%}.info button{color:var(--mint);min-height:32px}
 .say{padding:14px 20px;border-top:1px solid var(--line)}.say form{display:flex;gap:8px;margin-bottom:6px}.say input,.f input,.f textarea{width:100%;min-height:48px;background:var(--bg);border:1px solid var(--line);border-radius:13px;padding:10px 14px}
 .mbar{display:none}
 @media(max-width:1000px){.cw{grid-template-columns:minmax(0,1fr)}.cw>div{display:contents}.cw>div>*{order:5}.cw .o1{order:1}.cw .o2{order:2}.cw .o3{order:3}.cw .o4{order:4}.trade{position:static}}
@@ -151,7 +151,7 @@ dl{margin:0;font-size:14.5px}dl div{display:flex;justify-content:space-between;g
 <div class="wrap lw"><div><h1>Launch a coin</h1><p class="mut" style="margin-top:10px">Paired with $PUMP. It gets its own curve on Pump and graduates to PumpSwap.</p>
 <form class="f" id="lf" novalidate>
 <label class="drop" id="drop"><span class="av" id="dv"></span><span><b>Add a picture</b><br><span class="mut sm">Drop a PNG, JPG, GIF or WebP, or pick a file</span></span><input type="file" id="img" accept="image/png,image/jpeg,image/gif,image/webp"></label>
-<div class="g2"><div><label for="ln">Name</label><input id="ln" maxlength="32" placeholder="Sad Toaster"></div><div><label for="lt">Ticker</label><input id="lt" maxlength="10" placeholder="TOAST"></div></div>
+<div class="g2"><div><label for="ln">Name</label><input id="ln" maxlength="32" placeholder="Good Boi"></div><div><label for="lt">Ticker</label><input id="lt" maxlength="10" placeholder="BOI"></div></div>
 <div><label for="ld">Description</label><textarea id="ld" rows="3" maxlength="280" placeholder="What is it about?"></textarea></div>
 <div class="g2"><div><label for="lx">X link (optional)</label><input id="lx" placeholder="x.com/"></div><div><label for="lw">Website (optional)</label><input id="lw" placeholder="https://"></div></div>
 <div class="box rate"><div class="row sp"><label for="lr" style="margin:0">Holders get</label><span class="n" id="rn">1%</span></div><input type="range" id="lr" min="1" max="300" value="100"><p class="sm mut" id="rt"></p></div>
