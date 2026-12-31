@@ -21,8 +21,4 @@ services:
         value: 22.12.0
       - key: SITE_URL
         value: https://pumpchain-qrkk.onrender.com
-      # Optional, set these in the Render dashboard:
-      - key: SOLANA_RPC_URL
-        sync: false
-      - key: PINATA_JWT
-        sync: false
+      # Optional keys to add in the Render dashboard: SOLANA_RPC_URL, PINATA_JWT, JUPITER_API_KEY, HIDE_MINTS, HIDE_WORDS
