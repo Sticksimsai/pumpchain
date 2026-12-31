@@ -5,20 +5,11 @@ services:
     staticPublishPath: ./public
     routes:
       - type: rewrite
+        source: /x/rpc
+        destination: https://api.mainnet-beta.solana.com/
+      - type: rewrite
+        source: /x/ipfs
+        destination: https://pump.fun/api/ipfs
+      - type: rewrite
         source: /*
         destination: /index.html
-  - type: web
-    name: pumpchain-api
-    runtime: node
-    plan: free
-    region: frankfurt
-    rootDir: api
-    buildCommand: npm ci --omit=dev
-    startCommand: node server.js
-    healthCheckPath: /healthz
-    envVars:
-      - key: NODE_VERSION
-        value: 22.12.0
-      - key: SITE_URL
-        value: https://pumpchain-qrkk.onrender.com
-      # Optional keys to add in the Render dashboard: SOLANA_RPC_URL, PINATA_JWT, JUPITER_API_KEY, HIDE_MINTS, HIDE_WORDS

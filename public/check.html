@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Checks</title><pre id="o"></pre><script>
+const o=document.querySelector('#o'),P='pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn',log=(n,x)=>o.append(n+': '+String(x).slice(0,420)+'\n\n');
+const rpc=b=>({method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,...b})});
+const t=async(n,u,i)=>{const s=Date.now();try{const r=await fetch(u,i);log(n+' '+r.status+' '+(Date.now()-s)+'ms',await r.text())}catch(e){log(n+' FAILED',e.message)}};
+(async()=>{
+await t('rpc proxy','/x/rpc',rpc({method:'getSlot'}));
+await t('rpc mainnet direct','https://api.mainnet-beta.solana.com',rpc({method:'getSlot'}));
+await t('rpc publicnode','https://solana-rpc.publicnode.com',rpc({method:'getSlot'}));
+await t('publicnode largest','https://solana-rpc.publicnode.com',rpc({method:'getTokenLargestAccounts',params:[P]}));
+await t('publicnode owner tokens','https://solana-rpc.publicnode.com',rpc({method:'getTokenAccountsByOwner',params:['11111111111111111111111111111111',{programId:'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'},{encoding:'jsonParsed'}]}));
+await t('gecko','https://api.geckoterminal.com/api/v2/networks/solana/tokens/'+P);
+await t('jup quote','https://api.jup.ag/swap/v1/quote?inputMint=So11111111111111111111111111111111111111112&outputMint='+P+'&amount=100000000&slippageBps=100');
+await t('jup lite','https://lite-api.jup.ag/swap/v1/quote?inputMint=So11111111111111111111111111111111111111112&outputMint='+P+'&amount=100000000&slippageBps=100');
+await t('ipfs proxy, empty post','/x/ipfs',{method:'POST',body:new FormData()});
+await t('ipfs direct, empty post','https://pump.fun/api/ipfs',{method:'POST',body:new FormData()});
+for(const u of['wss://api.mainnet-beta.solana.com','wss://solana-rpc.publicnode.com'])await new Promise(d=>{let n=0,s='';const w=new WebSocket(u);w.onopen=()=>w.send(JSON.stringify({jsonrpc:'2.0',id:1,method:'logsSubscribe',params:[{mentions:[P]},{commitment:'confirmed'}]}));w.onmessage=m=>{n++;if(n<3||m.data.includes('Program data')&&!s.includes('data'))s+=m.data.slice(0,90)+(m.data.match(/Program data: .{16}/g)||[]).join('|')+' '};w.onerror=()=>s+='error ';setTimeout(()=>{w.close();log('ws '+u+' messages '+n,s);d()},9000)});
+log('DONE','')})()</script>
