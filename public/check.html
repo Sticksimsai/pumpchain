@@ -2,10 +2,10 @@
 const o=document.querySelector('#o'),log=(n,x)=>o.append(n+': '+(typeof x==='string'?x:JSON.stringify(x)||'').slice(0,500)+'\n\n'),E=ENGINE,zz=ms=>new Promise(r=>setTimeout(r,ms));
 console.warn=(...a)=>o.append('  warn '+a.join(' ').slice(0,300)+'\n');
 const t=async(n,f)=>{const s=Date.now();try{const r=await f();log(n+' ok '+(Date.now()-s)+'ms',r);return r}catch(e){log(n+' FAILED '+(Date.now()-s)+'ms',e.message)}};
-let rich,seller,L=[],busy=0,seenW=new Set,n=0;const look=async(x)=>{if(busy||seenW.has(x.w)||x.d&&!(!rich))return;busy=1;seenW.add(x.w);n++;const h=await E.wallet(x.w,[x.m]).catch(()=>null);if(h){if(!rich&&h.pump>2500&&h.sol>.03)rich={w:x.w,p:h.pump};if(!seller&&!x.d&&h.have[x.m]>1000&&h.sol>.01)seller={w:x.w,m:x.m,n:h.have[x.m]}}await zz(400);busy=0};
-E.run((k,x)=>{if(k==='trade'&&!(rich&&seller))look(x)});(async()=>{for(let i=0;i<110&&!(rich&&seller);i++)await zz(2000);L=E.board().coins.filter(c=>c.h&&!c.d).sort((a,b)=>b.v-a.v);log('looked at',n);
+let rich=1,seller,pooled,L=[],busy=0,seenW=new Set,n=0;const look=async(x)=>{if(busy||seenW.has(x.w)||x.d&&pooled)return;busy=1;seenW.add(x.w);n++;const h=await E.wallet(x.w,[x.m]).catch(()=>null);if(h){if(!rich&&h.pump>2500&&h.sol>.03)rich={w:x.w,p:h.pump};if(!pooled&&x.d&&h.have[x.m]>10&&h.sol>.01)pooled={w:x.w,m:x.m,n:h.have[x.m]};if(!seller&&!x.d&&h.have[x.m]>1000&&h.sol>.01)seller={w:x.w,m:x.m,n:h.have[x.m]}}await zz(400);busy=0};
+E.run((k,x)=>{if(k==='trade'&&!(rich&&seller))look(x)});(async()=>{for(let i=0;i<75&&!(rich&&seller);i++)await zz(2000);L=E.board().coins.filter(c=>c.h&&!c.d).sort((a,b)=>b.v-a.v);log('looked at',n);
 log('found',{rich:!!rich,seller:!!seller});const cut=r=>({via:r.via,out:r.out,usd:r.usd,cost:r.cost,bytes:r.tx.length*3/4|0});
-if(rich)await t('buy on curve with PUMP',()=>E.trade({wallet:rich.w,mint:L[0].m,side:'buy',pay:'PUMP',amount:1000}).then(cut));
-if(seller)for(const p of['PUMP','SOL','USDC'])await t('sell for '+p,()=>E.trade({wallet:seller.w,mint:seller.m,side:'sell',pay:p,amount:seller.n*.5}).then(cut));
-if(rich)for(const[n,s]of[['Rehearsal Coin','TEST'],['A Much Longer Rehearsal Name Ok!','TENLETTERS']])await t('launch with first buy, '+n,()=>E.launch({name:n,symbol:s,cut:1,uri:'https://arweave.net/'+'a'.repeat(43),wallet:rich.w,buy:2000}).then(r=>({got:r.got,sol:r.sol,bytes:r.tx.length*3/4|0})));
+if(0)await t('buy on curve with PUMP',()=>E.trade({wallet:rich.w,mint:L[0].m,side:'buy',pay:'PUMP',amount:1000}).then(cut));
+for(const S of[seller,pooled].filter(Boolean))for(const p of['PUMP','SOL','USDC'])await t((S===pooled?'pool':'curve')+' sell for '+p,()=>E.trade({wallet:S.w,mint:S.m,side:'sell',pay:p,amount:S.n*.5}).then(cut));
+if(0)for(const[n,s]of[['Rehearsal Coin','TEST'],['A Much Longer Rehearsal Name Ok!','TENLETTERS']])await t('launch with first buy, '+n,()=>E.launch({name:n,symbol:s,cut:1,uri:'https://arweave.net/'+'a'.repeat(43),wallet:rich.w,buy:2000}).then(r=>({got:r.got,sol:r.sol,bytes:r.tx.length*3/4|0})));
 log('DONE','')})()</script>
