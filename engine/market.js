@@ -1,5 +1,5 @@
 // Every $PUMP-paired coin on Pump: found through GeckoTerminal and the live feed, priced from the chain.
-import { getJson, cached, queue } from './util.js';
+import { getJson, cached, queue, wait } from './util.js';
 import { w, P, SDK, T, T22, PUMP, PUMP_KEY, ADDRESS, rpc, own, readLogs, accounts, tokenAmount } from './chain.js';
 
 export const usd = { pump: 0, sol: 0 }, start = { p: 0 }; // start.p is the price every new coin opens at
@@ -9,8 +9,9 @@ const HIDE = new Set(globalThis.PUMPCHAIN?.hide || []);
 // Names that single out a group of people, or slurs. A launch board shouldn't put them on its front page.
 const RUDE = new RegExp(['n[i1]gg', 'k[i1]ke', 'f[a4]gg?ot', 'hitler', 'nazi', '\\bjews?\\b', 'jewish', 'יהוד', 'retard', 'tranny', 'rape', 'child ?porn', 'epstein'].filter(Boolean).join('|'), 'i');
 const shown = (c) => !HIDE.has(c.mint) && !RUDE.test(`${c.name} ${c.symbol}`) && c.price > 0;
-const gt = queue(2300);
-const gecko = (path, first) => gt(() => getJson(`https://api.geckoterminal.com/api/v2/networks/solana/${path}`), first);
+const gt = queue(2600);
+let rest = 0; // when it says slow down, the browser only sees a failed fetch
+const gecko = async (path, first) => { const ask = () => gt(async () => { if (rest > Date.now()) await wait(rest - Date.now()); try { return await getJson(`https://api.geckoterminal.com/api/v2/networks/solana/${path}`); } catch (e) { if (!e.code || e.code === 429) rest = Date.now() + 12_000; throw e; } }, first); try { return await ask(); } catch (e) { if (e.code && e.code !== 429) throw e; return ask(); } };
 
 export const get = (m) => coins.get(m);
 export const count = () => coins.size;
@@ -42,11 +43,29 @@ async function page(n, sort) {
     if (amm) { c.grad = true; c.pool = a.address; pools.set(a.address, mint); }
     trail(c);
   }
+  await Promise.all([curves([...coins.values()].filter((c) => !c.by)), enrich()]).catch((e) => console.warn('read', e.message));
+}
+// DexScreener fills in the 24h change, pictures and links, 30 coins at a time.
+const dexAt = new Map();
+export async function enrich(list = [...coins.values()]) {
+  const now = Date.now(), want = list.filter((c) => now - (dexAt.get(c.mint) || 0) > 90_000).sort((a, b) => b.vol - a.vol).slice(0, 90);
+  for (let i = 0; i < want.length; i += 30) {
+    const part = want.slice(i, i + 30); part.forEach((c) => dexAt.set(c.mint, now));
+    const l = await getJson(`https://api.dexscreener.com/tokens/v1/solana/${part.map((c) => c.mint).join(',')}`).catch(() => []);
+    for (const c of part) {
+      const ps = l.filter((p) => p.baseToken?.address === c.mint), p = ps.find((x) => x.quoteToken?.address === PUMP) || ps[0]; if (!p) continue;
+      const f = (k) => { const v = Number(p.priceChange?.[k]); return Number.isFinite(v) && v > -100 ? c.price / (1 + v / 100) : null; }, old = [[864e5, f('h24')], [216e5, f('h6')], [36e5, f('h1')], [3e5, f('m5')]].filter(([ms, v]) => v && now - ms > c.born - 6e5).map(([ms, v]) => [now - ms, v]);
+      if (c.price && old.length) { c.trail = [...old, ...c.trail.filter((x) => x[0] > now - 3e5), [now, c.price]].slice(-400); c.day0 = old[0][1]; }
+      const vol = ps.reduce((n, x) => n + (Number(x.volume?.h24) || 0), 0); if (vol > c.vol) c.vol = vol;
+      c.name ||= p.baseToken.name; c.symbol ||= p.baseToken.symbol; if (/^https:/.test(p.info?.imageUrl || '')) c.img ||= p.info.imageUrl;
+      const soc = (t) => p.info?.socials?.find((x) => x.type === t)?.url; if (soc('twitter')) c.x ||= safeUrl(soc('twitter')); if (soc('telegram')) c.tg ||= safeUrl(soc('telegram')); if (p.info?.websites?.[0]?.url) c.web ||= safeUrl(p.info.websites[0].url);
+    }
+  }
 }
 let round = 0;
 export async function discover() {
-  const n = round++ === 0 ? 3 : round % 8 === 0 ? 5 : 1;
-  for (let i = 1; i <= n; i++) for (const s of i <= 3 ? ['h24_volume_usd_desc', 'h24_tx_count_desc'] : ['h24_volume_usd_desc']) { await page(i, s).catch((e) => console.warn('gecko', e.message)); tell('board'); }
+  const n = round++ === 0 ? 3 : round % 10 === 0 ? 4 : 1;
+  for (let i = 1; i <= n; i++) for (const s of i === 1 && round % 3 === 1 ? ['h24_volume_usd_desc', 'h24_tx_count_desc'] : ['h24_volume_usd_desc']) { await page(i, s).catch((e) => console.warn('gecko', e.message)); tell('board'); }
 }
 
 /* ---------- the curve itself ---------- */
@@ -123,22 +142,28 @@ export function board() {
 }
 const started = Date.now();
 
-export async function detail(mint) {
+export async function detail(mint, on = () => {}) {
   if (!ADDRESS.test(mint)) return null;
   let c = coins.get(mint);
-  if (!c) { // any $PUMP-paired coin opens by address, even one the board hasn't met
+  if (!c || !c.by) { // any $PUMP-paired coin opens by address, even one the board hasn't met
     const key = P.bondingCurvePda(new w.PublicKey(mint)), [a] = await accounts([key]); if (!a) return null;
     const b = SDK.decodeBondingCurve(a); if (String(b.quoteMint) !== PUMP) return null;
-    c = add(mint); applyCurve(c, b); await fill(c).catch(() => {}); if (b.complete) { c.grad = true; c.pool = String(P.canonicalPumpPoolPdaWithQuote(new w.PublicKey(mint), PUMP_KEY)); pools.set(c.pool, mint); }
+    c = add(mint); applyCurve(c, b); await fill(c).catch(() => {});
+    if (b.complete) { c.grad = true; c.pool ||= String(P.canonicalPumpPoolPdaWithQuote(new w.PublicKey(mint), PUMP_KEY)); pools.set(c.pool, mint); if (!c.price) await poolPrice(c).catch(() => {}); }
   }
-  const [info, holders, vault, old] = await Promise.all([
-    c.told && c.hold ? null : cached(`i:${mint}`, 300_000, () => gecko(`tokens/${mint}/info`, true)).catch(() => null),
-    (own ? cached(`h:${mint}`, 45_000, () => top(c)) : Promise.resolve([])).catch(() => []), cached(`v:${mint}`, 30_000, () => vaultOf(mint)).catch(() => null),
-    c.trades.length >= 25 ? [] : cached(`t:${mint}`, 30_000, () => past(c)).catch(() => []),
-  ]);
-  const a = info?.data?.attributes; if (a) { c.hold = a.holders?.count || c.hold; c.split = a.holders?.distribution_percentage || null; c.about ||= String(a.description || '').slice(0, 600); c.x ||= a.twitter_handle ? `https://x.com/${encodeURIComponent(a.twitter_handle)}` : null; c.web ||= a.websites?.[0] ? safeUrl(a.websites[0]) : null; if (/^https:/.test(a.image_url || '')) c.img ||= a.image_url; c.told = true; }
-  const have = new Set(c.trades.map((x) => x.x));
-  return { usd, ...slim(c), about: c.about || '', links: { x: c.x, web: c.web, tg: c.tg }, by: c.maker || (c.holder ? null : c.by), hold: c.hold || null, split: c.split || null, vault, vq: c.vq, vt: c.vt, real: c.real, trades: [...c.trades, ...old.filter((x) => !have.has(x.x))].slice(0, 60), pays: c.pays, holders };
+  let old = [], holders = [], vault = null;
+  const full = () => { const have = new Set(c.trades.map((x) => x.x)); return { usd, ...slim(c), about: c.about || '', links: { x: c.x, web: c.web, tg: c.tg }, by: c.maker || (c.holder ? null : c.by), hold: c.hold || null, split: c.split || null, vault, vq: c.vq, vt: c.vt, real: c.real, trades: [...c.trades, ...old.filter((x) => !have.has(x.x))].slice(0, 60), pays: c.pays, holders }; };
+  const jobs = [
+    cached(`v:${mint}`, 30_000, () => vaultOf(mint)).then((v) => { vault = v; }), enrich([c]),
+    cached(`t:${mint}`, 30_000, () => past(c)).then((v) => { old = v; }),
+    own ? cached(`h:${mint}`, 45_000, () => top(c)).then((v) => { holders = v; }) : null,
+    cached(`i:${mint}`, 300_000, () => gecko(`tokens/${mint}/info`, true)).then((info) => { const a = info?.data?.attributes; if (!a) return; c.hold = a.holders?.count || c.hold; c.split = a.holders?.distribution_percentage || null; c.about ||= String(a.description || '').slice(0, 600); c.x ||= a.twitter_handle ? `https://x.com/${encodeURIComponent(a.twitter_handle)}` : null; c.web ||= a.websites?.[0] ? safeUrl(a.websites[0]) : null; if (/^https:/.test(a.image_url || '')) c.img ||= a.image_url; }),
+  ].filter(Boolean).map((p) => p.then(() => on(full())).catch((e) => console.warn('detail', e.message)));
+  Promise.all(jobs); return full();
+}
+async function poolPrice(c) {
+  const p = new w.PublicKey(c.pool), at = (m) => T.getAssociatedTokenAddressSync(m, p, true, T22), [b, q] = await accounts([at(new w.PublicKey(c.mint)), at(PUMP_KEY)]), n = Number(tokenAmount(b));
+  if (n > 0) { c.price = Number(tokenAmount(q)) / n; c.liq = (Number(tokenAmount(q)) / D6) * usd.pump * 2; }
 }
 async function past(c) {
   const pool = c.gt || c.pool || c.curve, j = await gecko(`pools/${pool}/trades`, true);

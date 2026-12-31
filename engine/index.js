@@ -14,7 +14,7 @@ globalThis.ENGINE = {
     M.onChange(on); mine.forEach(M.markHere); listen(M.take);
     every(300_000, async () => { const t = await X.terms(); M.start.p = t.vq / t.vt; on('terms', t); }, 'terms');
     every(45_000, M.discover, 'discover');
-    setTimeout(() => every(30_000, async () => { await M.curves(); on('board'); }, 'curves'), 4500);
+    setTimeout(() => every(30_000, async () => { await M.curves(); await M.enrich(); on('board'); }, 'curves'), 20_000);
     if (globalThis.PUMPCHAIN?.rpc) every(600_000, M.remember, 'remember');
   },
 };
