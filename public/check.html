@@ -1,9 +1,0 @@
-<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Checks</title><pre id="o" style="white-space:pre-wrap"></pre><script src="/engine.js"></script><script>
-const o=document.querySelector('#o'),log=(n,x)=>o.append(n+': '+(typeof x==='string'?x:JSON.stringify(x)||'').slice(0,400)+'\n\n'),E=ENGINE,zz=ms=>new Promise(r=>setTimeout(r,ms)),A=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const pays=[],done={};E.run((k,x)=>{if(k==='pay')pays.push(x)});
-(async()=>{await zz(25000);const B=E.board().coins.filter(c=>c.h&&c.x>5),L=[...B.filter(c=>!c.d&&c.g>.001).sort((a,b)=>b.v-a.v).slice(0,5),...B.filter(c=>c.d).sort((a,b)=>b.v-a.v).slice(0,2)];log('coins',L.map(c=>c.n+' '+c.d));
-for(const c of L){const kind=c.d?'pool':'curve';if(done[kind])continue;let d;await E.detail(c.m,x=>d=x);for(let i=0;i<45&&!d?.all;i++)await zz(1000);const net={};for(const x of d?.trades||[])net[x.w]=(net[x.w]||0)+(x.b?x.n:-x.n);const W=Object.entries(net).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]);log(c.n,(d?.trades.length||0)+' trades, '+W.length+' net buyers');
-for(const w of W){const h=await E.wallet(w,[c.m]).catch(()=>null);await zz(250);if(!h||!(h.have[c.m]>100)||h.sol<.01)continue;let ok=0;
-for(const p of['PUMP','SOL','USDC'])for(const part of p==='PUMP'?[.5,1]:[.5]){const s=Date.now();try{const q=await E.trade({wallet:w,mint:c.m,side:'sell',pay:p,amount:h.have[c.m]*part});ok++;log(kind+' sell '+part*100+'% for '+p+' ok '+(Date.now()-s)+'ms',{via:q.via,out:q.out,usd:q.usd,cost:q.cost})}catch(e){log(kind+' sell for '+p+' FAILED',e.message)}}
-if(ok){done[kind]=1;break}}}
-log('DONE',done)})()</script>
