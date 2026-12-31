@@ -132,7 +132,7 @@ async function fill(c) { // a coin we met through a trade, before any index knew
 /* ---------- what pages get ---------- */
 const r = (n, d = 6) => (n ? Number(n.toPrecision(d)) : 0);
 export function change(c) { const l = c.trail, day = Date.now() - 864e5; if (c.day0 > 0) return (c.price / c.day0 - 1) * 100; if (c.vt && c.born > day && !c.grad) { if (start.p) return (c.price / start.p - 1) * 100; } return l.length > 1 && l[0][0] < Date.now() - 36e5 ? (c.price / l[0][1] - 1) * 100 : null; }
-export const slim = (c) => ({ m: c.mint, n: c.name, s: c.symbol, i: c.img, b: c.born, c: c.cut, h: c.holder, g: r(c.progress, 4), d: c.grad, p: r(c.price, 8), v: Math.round(c.vol), l: Math.round(c.liq || 0), x: c.tx, u: c.bump, e: here.has(c.mint) || undefined, q: change(c) === null ? null : r(change(c), 4), k: c.trail.filter((_, i, a) => i % Math.ceil(a.length / 40) === 0 || i === a.length - 1).map((x) => r(x[1], 4)) });
+export const slim = (c) => ({ m: c.mint, n: c.name, s: c.symbol, i: c.img, b: c.born, c: c.cut, h: c.holder, g: r(c.progress, 4), d: c.grad, p: r(c.price, 8), v: Math.round(c.vol), l: Math.round(c.liq || 0), x: c.tx, u: c.bump, e: here.has(c.mint) || undefined, q: change(c) === null ? null : r(change(c), 4), k: c.trail.filter((_, i, a) => i % Math.ceil(a.length / 40) === 0 || i === a.length - 1).map((x) => [Math.round(x[0] / 1000), r(x[1], 4)]) });
 export function board() {
   const all = [...coins.values()].filter((c) => shown(c) && c.name && c.pumpPair !== false && (c.holder || c.cut || c.vol > 0 || c.bump));
   const top = (f, n) => [...all].sort((a, b) => f(b) - f(a)).slice(0, n);

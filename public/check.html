@@ -2,8 +2,8 @@
 const o=document.querySelector('#o'),log=(n,x)=>o.append(n+': '+(typeof x==='string'?x:JSON.stringify(x)||'').slice(0,500)+'\n\n'),E=ENGINE,zz=ms=>new Promise(r=>setTimeout(r,ms));
 console.warn=(...a)=>o.append('  warn '+a.join(' ').slice(0,300)+'\n');
 const t=async(n,f)=>{const s=Date.now();try{const r=await f();log(n+' ok '+(Date.now()-s)+'ms',r);return r}catch(e){log(n+' FAILED '+(Date.now()-s)+'ms',e.message)}};
-E.run(()=>{});(async()=>{await zz(14000);const b=E.board(),L=b.coins.filter(c=>c.h&&!c.d&&c.x>10).sort((a,b)=>b.v-a.v).slice(0,3);log('coins',L.map(c=>c.n));let rich,seller;
-for(const c of L){let d;await E.detail(c.m,x=>d=x);for(let i=0;i<20&&!(d?.trades.length>5);i++)await zz(1000);const W=[...new Set((d?.trades||[]).map(x=>x.w))].slice(0,9);for(const w of W){const x=await E.wallet(w,[c.m]).catch(()=>null);if(!x)continue;if(!rich&&x.pump>2500&&x.sol>.03)rich={w,p:x.pump};if(!seller&&x.have[c.m]>1000&&x.sol>.01)seller={w,m:c.m,n:x.have[c.m]};if(rich&&seller)break}if(rich&&seller)break}
+let rich,seller,L=[],busy=0,seenW=new Set,n=0;const look=async(x)=>{if(busy||seenW.has(x.w)||x.d&&!(!rich))return;busy=1;seenW.add(x.w);n++;const h=await E.wallet(x.w,[x.m]).catch(()=>null);if(h){if(!rich&&h.pump>2500&&h.sol>.03)rich={w:x.w,p:h.pump};if(!seller&&!x.d&&h.have[x.m]>1000&&h.sol>.01)seller={w:x.w,m:x.m,n:h.have[x.m]}}await zz(400);busy=0};
+E.run((k,x)=>{if(k==='trade'&&!(rich&&seller))look(x)});(async()=>{for(let i=0;i<110&&!(rich&&seller);i++)await zz(2000);L=E.board().coins.filter(c=>c.h&&!c.d).sort((a,b)=>b.v-a.v);log('looked at',n);
 log('found',{rich:!!rich,seller:!!seller});const cut=r=>({via:r.via,out:r.out,usd:r.usd,cost:r.cost,bytes:r.tx.length*3/4|0});
 if(rich)await t('buy on curve with PUMP',()=>E.trade({wallet:rich.w,mint:L[0].m,side:'buy',pay:'PUMP',amount:1000}).then(cut));
 if(seller)for(const p of['PUMP','SOL','USDC'])await t('sell for '+p,()=>E.trade({wallet:seller.w,mint:seller.m,side:'sell',pay:p,amount:seller.n*.5}).then(cut));
