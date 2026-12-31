@@ -1,11 +1,10 @@
 <!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Checks</title><pre id="o" style="white-space:pre-wrap"></pre><script src="/engine.js"></script><script>
-const o=document.querySelector('#o'),log=(n,x)=>o.append(n+': '+(typeof x==='string'?x:JSON.stringify(x)||'').slice(0,500)+'\n\n'),E=ENGINE,zz=ms=>new Promise(r=>setTimeout(r,ms));
-console.warn=(...a)=>o.append('  warn '+a.join(' ').slice(0,300)+'\n');
-const t=async(n,f)=>{const s=Date.now();try{const r=await f();log(n+' ok '+(Date.now()-s)+'ms',r);return r}catch(e){log(n+' FAILED '+(Date.now()-s)+'ms',e.message)}};
-let rich=1,seller,pooled,L=[],busy=0,seenW=new Set,n=0;const look=async(x)=>{if(busy||seenW.has(x.w)||x.d&&pooled)return;busy=1;seenW.add(x.w);n++;const h=await E.wallet(x.w,[x.m]).catch(()=>null);if(h){if(!rich&&h.pump>2500&&h.sol>.03)rich={w:x.w,p:h.pump};if(!pooled&&x.d&&h.have[x.m]>10&&h.sol>.01)pooled={w:x.w,m:x.m,n:h.have[x.m]};if(!seller&&!x.d&&h.have[x.m]>1000&&h.sol>.01)seller={w:x.w,m:x.m,n:h.have[x.m]}}await zz(400);busy=0};
-E.run((k,x)=>{if(k==='trade'&&!(rich&&seller))look(x)});(async()=>{for(let i=0;i<75&&!(rich&&seller);i++)await zz(2000);L=E.board().coins.filter(c=>c.h&&!c.d).sort((a,b)=>b.v-a.v);log('looked at',n);
-log('found',{rich:!!rich,seller:!!seller});const cut=r=>({via:r.via,out:r.out,usd:r.usd,cost:r.cost,bytes:r.tx.length*3/4|0});
-if(0)await t('buy on curve with PUMP',()=>E.trade({wallet:rich.w,mint:L[0].m,side:'buy',pay:'PUMP',amount:1000}).then(cut));
-for(const S of[seller,pooled].filter(Boolean))for(const p of['PUMP','SOL','USDC'])await t((S===pooled?'pool':'curve')+' sell for '+p,()=>E.trade({wallet:S.w,mint:S.m,side:'sell',pay:p,amount:S.n*.5}).then(cut));
-if(0)for(const[n,s]of[['Rehearsal Coin','TEST'],['A Much Longer Rehearsal Name Ok!','TENLETTERS']])await t('launch with first buy, '+n,()=>E.launch({name:n,symbol:s,cut:1,uri:'https://arweave.net/'+'a'.repeat(43),wallet:rich.w,buy:2000}).then(r=>({got:r.got,sol:r.sol,bytes:r.tx.length*3/4|0})));
-log('DONE','')})()</script>
+const o=document.querySelector('#o'),log=(n,x)=>o.append(n+': '+(typeof x==='string'?x:JSON.stringify(x)||'').slice(0,400)+'\n\n'),E=ENGINE,zz=ms=>new Promise(r=>setTimeout(r,ms)),A=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const pays=[],done={};E.run((k,x)=>{if(k==='pay')pays.push(x)});
+(async()=>{for(let i=0;i<80&&!(done.curve&&done.pool);i++){await zz(2000);const x=pays.pop();if(!x)continue;const c=E.slim(x.m),kind=c.d?'pool':'curve';if(done[kind]||(c.g>=1&&!c.d))continue;
+const r=await fetch('https://solana-rpc.publicnode.com',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getTransaction',params:[x.x,{encoding:'json',maxSupportedTransactionVersion:0,commitment:'confirmed'}]})}).then(r=>r.json()).catch(e=>({error:e.message}));
+if(!r.result){log('no tx',r.error||'');continue}const m=r.result.transaction.message,ks=[...m.accountKeys,...(r.result.meta.loadedAddresses?.writable||[])].slice(1);let n=0;
+for(const w of ks){if(n++>14)break;const h=await E.wallet(w,[x.m]).catch(()=>null);await zz(250);if(!h||!(h.have[x.m]>100)||h.sol<.01)continue;let ok=0;
+for(const p of['PUMP','SOL','USDC'])for(const part of p==='PUMP'?[.5,1]:[.5]){const s=Date.now();try{const q=await E.trade({wallet:w,mint:x.m,side:'sell',pay:p,amount:h.have[x.m]*part});ok++;log(kind+' sell '+part*100+'% for '+p+' ok '+(Date.now()-s)+'ms',{via:q.via,out:q.out,usd:q.usd,cost:q.cost})}catch(e){log(kind+' sell for '+p+' FAILED',e.message)}}
+if(ok){done[kind]=1;break}}}
+log('DONE',{pays:pays.length,done})})()</script>

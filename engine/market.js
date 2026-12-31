@@ -155,11 +155,11 @@ export async function detail(mint, on = () => {}) {
   const full = () => { const have = new Set(c.trades.map((x) => x.x)); return { usd, ...slim(c), about: c.about || '', links: { x: c.x, web: c.web, tg: c.tg }, by: c.maker || (c.holder ? null : c.by), hold: c.hold || null, split: c.split || null, vault, vq: c.vq, vt: c.vt, real: c.real, trades: [...c.trades, ...old.filter((x) => !have.has(x.x))].slice(0, 60), pays: c.pays, holders }; };
   const jobs = [
     cached(`v:${mint}`, 30_000, () => vaultOf(mint)).then((v) => { vault = v; }), enrich([c]),
-    cached(`t:${mint}`, 30_000, () => past(c)).then((v) => { old = v; }),
     own ? cached(`h:${mint}`, 45_000, () => top(c)).then((v) => { holders = v; }) : null,
     cached(`i:${mint}`, 300_000, () => gecko(`tokens/${mint}/info`, true)).then((info) => { const a = info?.data?.attributes; if (!a) return; c.hold = a.holders?.count || c.hold; c.split = a.holders?.distribution_percentage || null; c.about ||= String(a.description || '').slice(0, 600); c.x ||= a.twitter_handle ? safeUrl(`https://x.com/${a.twitter_handle}`) : null; c.web ||= a.websites?.[0] ? safeUrl(a.websites[0]) : null; if (/^https:/.test(a.image_url || '')) c.img ||= a.image_url; }),
+    cached(`t:${mint}`, 30_000, () => past(c)).then((v) => { old = v; }),
   ].filter(Boolean).map((p) => p.then(() => on(full())).catch((e) => console.warn('detail', e.message)));
-  Promise.all(jobs); return full();
+  Promise.all(jobs).then(() => on({ ...full(), all: true })); return full();
 }
 async function poolPrice(c) {
   const p = new w.PublicKey(c.pool), at = (m) => T.getAssociatedTokenAddressSync(m, p, true, T22), [b, q] = await accounts([at(new w.PublicKey(c.mint)), at(PUMP_KEY)]), n = Number(tokenAmount(b));
