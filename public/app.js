@@ -418,7 +418,7 @@ const soon=m=>{const c=coinOf(m);c.name||='Loading…';return c};
 function put(x){const c=coinOf(x.m);Object.assign(c,{name:x.n||c.name,t:x.s||c.t,born:x.b?Math.min(x.b,c.born):c.born,sure:x.z||c.sure,alt:x.j||c.alt,rate:x.c,holder:x.h,g:x.g,grad:x.d,p:x.p||c.p,vol:x.v,liq:x.l,x:x.x,bump:Math.max(x.u||0,c.bump||0),here:x.e||c.here||ours(x.m),q:x.q??c.q??null,k:x.k});if(x.i&&!c.img&&c.bad!==x.i)c.img=c.bad=x.i;if(x.s)c.art=anyArt(x.s);return c}
 let shownAt=0;function drawBoard(f){if(view!=='home')return;const n=Date.now();if(!f&&(n-shownAt<2500||$('#board:hover')||$('#board :focus-visible')))return;shownAt=n;board();facts();king()}
 function pull(){const b=E().board();if(b.usd.pump){PX.PUMP=b.usd.pump;PX.SOL=b.usd.sol||PX.SOL}const first=!coins.length||!coins.some(c=>c.p);b.coins.forEach(put);
- if(first||!$('#stage').children.length){const r=b.recent.find(x=>by[x.m]?.holder);const c=r?by[r.m]:coins.filter(c=>c.holder&&c.img).sort((a,b)=>b.vol-a.vol)[0];if(r)stage({c,...r},true);else if(c)resting(c);newest()}
+ if(first||!$('#stage .lb')){const r=b.recent.find(x=>by[x.m]?.holder);const c=r?by[r.m]:coins.filter(c=>c.holder&&c.img).sort((a,b)=>b.vol-a.vol)[0];if(r)stage({c,...r},true);else if(c)resting(c);newest()}
  if(!$('#tape').children.length)for(const x of[...b.recent].reverse())if(by[x.m])tape(by[x.m],`${esc((x.w||'').slice(0,4))} ${x.b?'bought':'sold'} ${usd(x.q*PX.PUMP)} <b>$${esc(by[x.m].t)}</b>`,x.b?'b':'s',true);drawBoard(first);if(view==='rewards')rewards();if(cur?.live)stats();
  if(b.coins.length>8)try{localStorage.setItem('pc-board2',JSON.stringify({at:Date.now(),usd:b.usd,coins:b.coins.slice(0,60)}))}catch{}}
 // before anything has traded in front of you, the stage shows the busiest coin
@@ -462,7 +462,7 @@ setInterval(()=>{if(view==='rewards'){const e=$('#rg');if(e)e.textContent=num(U.
 
 /* keep what you typed on the launch form when a new version loads */
 const hot=self.claude?.hot,ids=['ln','lt','ld','lx','lw','lg','lr','lb'];hot?.snapshot?.(()=>({v:ids.map(i=>$('#'+i).value)}));
-const start=d=>{if(LIVE)goLive();d?.v?.forEach((x,i)=>{if(x)$('#'+ids[i]).value=x});try{if(localStorage.getItem('pc-fx')==='0')fx=false}catch{}$('#fx').checked=fx;document.body.classList.toggle('nofx',!fx);preview();balances();if(!LIVE){stage(by.boi.tx[0],true);for(const c of coins.slice(0,10))if(c.tx[0]){const x=c.tx[0];tape(c,`${x.w.slice(0,4)} ${x.b?'bought':'sold'} ${usd(x.q*PX.PUMP)} <b>$${c.t}</b>`,x.b?'b':'s',true)}newest();lastStage=Date.now()}route()};
+const start=d=>{if(LIVE){$('#stage').innerHTML=`<div class="sc"><div class="ring">${burst('#ffe14a',2)}<div class="md"><div class="av">${COIN}</div></div></div></div>`;goLive()}d?.v?.forEach((x,i)=>{if(x)$('#'+ids[i]).value=x});try{if(localStorage.getItem('pc-fx')==='0')fx=false}catch{}$('#fx').checked=fx;document.body.classList.toggle('nofx',!fx);preview();balances();if(!LIVE){stage(by.boi.tx[0],true);for(const c of coins.slice(0,10))if(c.tx[0]){const x=c.tx[0];tape(c,`${x.w.slice(0,4)} ${x.b?'bought':'sold'} ${usd(x.q*PX.PUMP)} <b>$${c.t}</b>`,x.b?'b':'s',true)}newest();lastStage=Date.now()}route()};
 hot?.ready?hot.ready(start):start(hot?.data);
 const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js';s.onload=()=>cur&&chart();s.onerror=()=>{const e=$('#chart');if(e)e.innerHTML='<p class="mut" style="padding:40px 16px">The chart library did not load. Refresh to try again.</p>'};document.head.append(s);
 }
