@@ -7,3 +7,19 @@ services:
       - type: rewrite
         source: /*
         destination: /index.html
+  # Holds the keys a public page can't. Add PUMP_API_KEY on its Environment page to switch on Pump profiles and callouts.
+  - type: web
+    name: pumpchain-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: api
+    buildCommand: node --check server.js
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: SOLANATRACKER_API_KEY
+        fromService:
+          type: web
+          name: trenched
+          envVarKey: SOLANATRACKER_API_KEY
