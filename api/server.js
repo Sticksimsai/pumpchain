@@ -36,7 +36,7 @@ function person(id) {
   return { n: name, a: pic(id.avatar), tw: /^\w{1,20}$/.test(tw) ? tw : undefined, k: kol ? 1 : 0 };
 }
 const row = (x) => ({ t: x.time, b: x.type === 'buy', u: +(+x.volume).toFixed(2), n: +x.amount, w: x.wallet, x: x.tx });
-const good = (x) => x && ADDRESS.test(x.wallet || '') && x.amount > 0 && x.volume > 0 && x.tx && /buy|sell/.test(x.type);
+const good = (x) => x && ADDRESS.test(x.wallet || '') && x.amount > 0 && x.volume > .5 && x.tx && /buy|sell/.test(x.type);
 
 const known = () => cached('known', 12 * 3600e3, async () => { const r = await st('/v2/pnl/leaderboard/kols?limit=100'), who = {}; for (const t of r.traders || []) { const p = person({ type: 'kol', ...t.identity }); if (p) who[t.wallet] = p; } return who; });
 const trades = (m) => cached('t' + m, 40e3, async () => (await st(`/trades/${m}?limit=250&enrich=identity&hideArb=true`)).trades || []);
