@@ -17,5 +17,6 @@ On your own domain the site is live. Add `?demo` to any address for the sample-c
 
 ## Settings (`public/config.js`)
 
-- `rpc`: your own Solana node address, for example from Helius. Anyone can read it, so lock the key to your domain first. It is faster, and turns on wallet-by-wallet holder lists and the PumpChain badge on every coin launched here.
+- `rpc`: your own Solana node address, for example from Helius. Anyone can read it, so lock the key to your domain first. It is faster, and turns on wallet-by-wallet holder lists.
+- `ending`: the letters every launched coin's address ends in. Keep it to 4, each extra one takes 58 times longer to find. Addresses never use 0, O, I or l.
 - `hide`: coin addresses to keep off the board.
