@@ -141,19 +141,29 @@ const perDay=(c,v)=>{const S=c.live?(c.grad?8e8:Math.max(1e6,CURVE*c.g)):out(c);
 let calcId='';function calc(){const L=coins.filter(c=>c.holder!==false&&c.vol>0&&c.p!==0&&c.name!=='Loading…').sort((a,b)=>b.vol*b.rate-a.vol*a.rate).slice(0,12),e=$('#calc');if(!L.length){e.hidden=true;return}e.hidden=false;const key=L.map(c=>c.id).join();if(!L.some(c=>c.id===calcId))calcId=L[0].id;if(e.dataset.k!==key){e.dataset.k=key;$('#cc').innerHTML=L.map(c=>`<button type="button" data-calc="${c.id}" title="${esc(c.name)}">${av(c)}<span>$${esc(c.t)}</span></button>`).join('')}
  $$('#cc button').forEach(b=>b.ariaPressed=b.dataset.calc===calcId);const c=by[calcId],v=Math.round(20*Math.pow(500,$('#cs').value/100)),r=v>=1000?Math.round(v/100)*100:v>=100?Math.round(v/10)*10:v,d=perDay(c,r);$('#cs').style.setProperty('--p',$('#cs').value+'%');$('#cv').textContent='$'+r.toLocaleString('en');setNum($('#cd'),num(d));$('#cu').textContent=`$PUMP a day, about ${usd(d*PX.PUMP)}`;$('#cn').textContent=`If $${c.t} keeps trading ${usd(c.vol)} a day at this price, before payout costs. Your own buy would move the price, and volume can dry up.`}
 
-/* ---------- every coin launched here ends in the same letters ---------- */
-const END=self.PUMPCHAIN?.ending||'pchn',ours=m=>m.endsWith(END),V={res:null,job:0,w:[],n:0,t0:0,busy:false,wait:[]};
+/* ---------- every coin launched here ends in the same letters ----------
+   A bank of ready addresses waits in this browser and refills itself. The keys stay on the device: a shared list
+   would let anyone take an address before its launch landed. */
+const END=self.PUMPCHAIN?.ending||'PUMP',BANK=self.PUMPCHAIN?.bank??20,ours=m=>m.endsWith(END),V={on:false,res:null,job:0,w:[],busy:false,wait:[],mem:[],slow:false};
+const bank=()=>{try{const l=JSON.parse(localStorage.getItem('pc-bank')||'[]');return l.filter(r=>r?.key&&ours(r.address||''))}catch{return V.mem}},setBank=l=>{l=l.slice(0,BANK);V.mem=l;try{localStorage.setItem('pc-bank',JSON.stringify(l))}catch{}V.res=l[0]||null};
 const cores=()=>Math.max(1,Math.min(touch?3:8,(navigator.hardwareConcurrency||4)-1)),lit=a=>`${esc(a.slice(0,-END.length))}<b>${esc(END)}</b>`;
 function vstop(){V.job++;V.w.forEach(w=>w.terminate());V.w=[];V.busy=false}
-// starts when the launch page opens, so the address is usually ready before the form is
-function vgo(){if(V.res||V.busy)return;vstop();const id=V.job,q={any:false,end:END},per=[];V.n=0;V.t0=performance.now();V.busy=true;vdraw();
- const got=r=>{if(id!==V.job||!r.address)return;V.res=r;vstop();vdraw();V.wait.splice(0).forEach(f=>f());if(fx&&view==='launch'&&!ld.open){$('#va')?.animate([{transform:'scale(.9)'},{transform:'scale(1.04)'},{transform:'none'}],{duration:380,easing:'cubic-bezier(.3,1.5,.5,1)'});rain($('#vbox'),8)}preview()};
- const slow=()=>{const run=()=>{let base=0;const step=()=>{if(id!==V.job)return;const r=self.VANITY.search(q,24);base+=r.tries;V.n=base;if(r.address)got(r);else setTimeout(step,8)};step()};if(self.VANITY)return run();const s=document.createElement('script');s.src='vanity.js';s.onload=run;document.head.append(s)};
- try{let bad=false;for(let i=0;i<cores();i++){const w=new Worker(new URL('vanity.js',document.baseURI));w.onmessage=e=>{if(e.data.address)return got(e.data);per[i]=e.data.n;V.n=per.reduce((a,b)=>a+(b||0),0)};w.onerror=()=>{if(bad||id!==V.job)return;bad=true;V.w.forEach(w=>w.terminate());V.w=[];slow()};w.postMessage(q);V.w.push(w)}}catch{slow()}}
-const vready=()=>V.res?Promise.resolve():new Promise(r=>{V.wait.push(r);vgo()});
-function vdraw(){const e=$('#vout');if(!e)return;$('#vbox em').textContent=END;if(V.res){e.innerHTML=`<div class="va ok" id="va">${lit(V.res.address)}</div><p class="fine">This address is yours when you launch.</p>`;return}e.innerHTML='<div class="va" id="va"></div><p class="fine">Finding yours now. Carry on, it takes care of itself.</p>';vtick()}
-function vtick(){const e=$('#va');if(e&&!V.res)e.innerHTML=`${key(44-END.length)}<b>${esc(END)}</b>`}
-setInterval(()=>{if(V.busy&&view==='launch'&&!document.hidden&&!ld.open)vtick()},still?900:90);
+// Full speed until there is one to launch with, then a single quiet worker. Hidden tabs rest, and phones only search on the launch page.
+const vwant=()=>V.on&&!document.hidden&&bank().length<(V.slow?1:BANK)&&(!touch||view==='launch'||busyL);
+function vgo(){V.res=bank()[0]||null;if(!vwant())return vstop();const n=V.res?1:cores();if(V.busy&&(V.slow||V.w.length===n))return;vstop();const id=V.job,q={any:false,end:END};V.busy=true;
+ const got=r=>{if(id!==V.job||!r.address)return;const first=!V.res;setBank([...bank().filter(x=>x.address!==r.address),{address:r.address,key:r.key}]);vstop();vdraw();V.wait.splice(0).forEach(f=>f());if(first){preview();if(fx&&view==='launch'&&!ld.open){$('#va')?.animate([{transform:'scale(.9)'},{transform:'scale(1.04)'},{transform:'none'}],{duration:380,easing:'cubic-bezier(.3,1.5,.5,1)'});rain($('#vbox'),8)}}setTimeout(vgo,250)};
+ const slow=()=>{V.slow=true;if(V.res)return vstop();const run=()=>{const step=()=>{if(id!==V.job)return;const r=self.VANITY.search(q,24);if(r.address)got(r);else setTimeout(step,8)};step()};if(self.VANITY)return run();const s=document.createElement('script');s.src='vanity.js';s.onload=run;document.head.append(s)};
+ if(V.slow)return slow();try{let bad=false;for(let i=0;i<n;i++){const w=new Worker(new URL('vanity.js',document.baseURI));w.onmessage=e=>got(e.data);w.onerror=()=>{if(bad||id!==V.job)return;bad=true;V.w.forEach(w=>w.terminate());V.w=[];slow()};w.postMessage(q);V.w.push(w)}}catch{slow()}}
+const vready=()=>bank().length?Promise.resolve():new Promise(r=>{V.on=true;V.wait.push(r);vgo()});
+// a launch takes its address out of the bank, and puts it back if nothing was sent
+const claim=()=>{const[a,...l]=bank();setBank(l);return a},giveBack=a=>{setBank([...bank(),a]);vdraw();preview()};
+let pips=-1;function vdraw(){const e=$('#vout');if(!e)return;$('#vbox em').textContent=END;const n=bank().length;if(!e.firstChild)e.innerHTML=`<div class="va" id="va"></div><div class="pips" role="img">${'<i></i>'.repeat(BANK)}</div><p class="fine" id="vs"></p>`;
+ $('#va').classList.toggle('ok',n>0);if(n)$('#va').innerHTML=lit(bank()[0].address);else vtick();const P=$$('#vout .pips i');P.forEach((p,i)=>p.className=i<n?'f':'');if(fx&&n>pips&&pips>=0&&P[n-1])P[n-1].animate([{transform:'scale(0) rotate(-90deg)'},{transform:'scale(1.7)'},{transform:'none'}],{duration:400,easing:'cubic-bezier(.3,1.5,.5,1)'});pips=n;$('#vout .pips').ariaLabel=`${n} of ${BANK} addresses ready`;
+ $('#vs').textContent=n?`You'll get this one. ${n} of ${BANK} ready on this device${n<BANK&&!V.slow?', filling up':''}.`:'Finding your first one now. Carry on, it takes care of itself.'}
+function vtick(){const e=$('#va');if(e&&!bank().length)e.innerHTML=`${key(44-END.length)}<b>${esc(END)}</b>`}
+setInterval(()=>{if(V.busy&&!V.res&&view==='launch'&&!document.hidden&&!ld.open)vtick()},still?900:90);
+document.addEventListener('visibilitychange',()=>vgo());addEventListener('storage',e=>{if(e.key==='pc-bank'){V.res=bank()[0]||null;vdraw();vgo()}});
+document.addEventListener('pointerover',e=>{if(!V.on&&e.target.closest?.('a[href="#launch"]')){V.on=true;vgo()}});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.calc){calcId=d.calc;calc()}if(d.share)share(by[d.share])});
 document.addEventListener('input',e=>{if(e.target.id==='cs')calc()});
 
@@ -260,7 +270,7 @@ let watching;function watch(){if(watching===W)return;watching=W;W.features['stan
 // come back connected if you were last time, without a prompt
 let tried=false;async function back(){let n;try{n=localStorage.getItem('pc-wallet')}catch{}if(!LIVE||tried||U.on||!n||!found.has(n))return;tried=true;const w=found.get(n);try{const r=await w.features['standard:connect'].connect({silent:true}),a=(r?.accounts?.length?r.accounts:w.accounts)[0];if(!a||U.on)return;W=w;acct=a;U.w=a.address;U.on=true;U.src=n;U.icon=/^data:image\//.test(w.icon||'')?w.icon:'';watch();sync();refresh()}catch{}}
 async function sign(b64){const tx=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));let r;try{[r]=await W.features['solana:signTransaction'].signTransaction({account:acct,chain:'solana:mainnet',transaction:tx})}catch(e){throw Error(/reject|denied|cancel|declin/i.test(e?.message||'')?'You cancelled it in your wallet. Nothing was charged.':'Your wallet couldn\'t sign that. Nothing was charged.')}let s='';for(const c of r.signedTransaction)s+=String.fromCharCode(c);return btoa(s)}
-function sync(){balances();quote();if(cur)earn();if(view==='rewards')rewards()}
+function sync(){if(U.on&&!V.on){V.on=true;vgo()}balances();quote();if(cur)earn();if(view==='rewards')rewards()}
 function connect(then){after=typeof then==='function'?then:null;wallet()}
 wd.addEventListener('close',()=>{wtok++});for(const d of[wd,$('#fd')])d.addEventListener('click',e=>{if(e.target===d||e.target.closest('a[href^="#"]'))d.close()});
 $('#fd').addEventListener('close',()=>{$('#fv').innerHTML='';clips()});
@@ -292,22 +302,23 @@ async function readImg(f){const er=m=>$('#le').textContent=m;if(!f)return;if(!/^
   if(!blob)throw 0;const r=new FileReader();r.onload=()=>{img=r.result;preview()};r.readAsDataURL(blob)}catch{er('That picture couldn\'t be read. Try another one.')}}
 const steps=(L,i,note='')=>`<div class="lsteps">${plug(U.src||'','go')}<ol>${L.map((x,k)=>`<li class="${k<i?'ok':k===i?'on':''}">${x}</li>`).join('')}</ol><p class="mut">${note}</p></div>`;
 const ld=$('#ldg');ld.addEventListener('cancel',e=>e.preventDefault());
-const party=(c,go)=>{vstop();V.res=null;const o=document.createElement('div');o.className='join';o.innerHTML=burst(c.col||tint,3)+av(c)+`<span class="tag">$${esc(c.t)} is live</span>`;document.body.append(o);rain(o,30);setTimeout(()=>{go();$('#lf').reset();img='';blob=null;tint='#8fd3ff';preview();o.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'}).onfinish=()=>o.remove()},still?900:2300)};
+const party=(c,go)=>{const o=document.createElement('div');o.className='join';o.innerHTML=burst(c.col||tint,3)+av(c)+`<span class="tag">$${esc(c.t)} is live</span>`;document.body.append(o);rain(o,30);setTimeout(()=>{go();$('#lf').reset();img='';blob=null;tint='#8fd3ff';preview();o.animate([{opacity:1},{opacity:0}],{duration:350,fill:'forwards'}).onfinish=()=>o.remove()},still?900:2300)};
 let busyL=false;async function launch(e){e.preventDefault();if(busyL)return;const f=F(),b=f.buy,er=m=>{$('#le').textContent=m};
  if(!img){$('#lpick').focus();return er('Add a picture. Drop one on the stage or pick a file.')}if(!f.name){$('#ln').focus();return er('Give your coin a name.')}if(new TextEncoder().encode(f.name).length>32){$('#ln').focus();return er('That name is too long for Solana. Use fewer emoji or letters.')}if(!/^[\p{L}\p{N}]{1,10}$/u.test(f.t)||new TextEncoder().encode(f.t).length>10){$('#lt').focus();return er('Tickers use 1 to 10 letters or numbers.')}
  if(!U.on)return connect(()=>$('#lf').requestSubmit());er('');const xl=$('#lx').value.trim(),web=$('#lw').value.trim(),tg=$('#lg').value.trim();busyL=true;const L=['Get its '+END+' address','Store the picture','Check it on Solana','Approve in '+esc(U.src),'Land on Pump'],at=(i,n)=>{$('#ldi').innerHTML=steps(LIVE?L:L.slice(0,1),i,n);if(!ld.open)ld.showModal()};
  if(!V.res){at(0,'Trying millions of addresses on your device to find one that ends in '+END+'. Usually a few seconds, longer on a phone.');await vready()}
+ const slot=claim();let sent=false;vgo();
  if(!LIVE){ld.close();busyL=false;if(b>U.bal.PUMP)return er(`Your first buy is more than your ${num(U.bal.PUMP)} $PUMP balance.`);
-  const c=add({...f,img,art:anyArt(f.t),here:true,ca:V.res.address,born:Date.now(),vol:0,hold:1,by:U.w,top:[]},true);c.col=tint;setCap(c,CAP0);c.h.push({t:Math.floor(Date.now()/6e4)*60-60,o:CAP0,h:CAP0,l:CAP0,c:CAP0,v:0});c.hot=9e5;c.bump=Date.now();setTimeout(newest,2600);
+  const c=add({...f,img,art:anyArt(f.t),here:true,ca:slot.address,born:Date.now(),vol:0,hold:1,by:U.w,top:[]},true);c.col=tint;setCap(c,CAP0);c.h.push({t:Math.floor(Date.now()/6e4)*60-60,o:CAP0,h:CAP0,l:CAP0,c:CAP0,v:0});c.hot=9e5;c.bump=Date.now();setTimeout(newest,2600);
   if(b>0){const h=U.hold[c.id]={n:0,cost:b*PX.PUMP,rew:0,due:0};U.bal.PUMP-=b;h.n=trade(c,true,b,U.w,true);my[c.id]=[{t:Date.now(),b:true}];c.top.push({w:U.w,s:h.n/SUP})}party(c,()=>nav('#coin-'+c.id));balances();return}
  try{at(1,'Your picture and details go to Arweave, where they stay for good.');const up=await E().upload({image:new Uint8Array(await blob.arrayBuffer()),type:blob.type,name:f.name,symbol:f.t,about:f.about,x:xl&&!/\//.test(xl)?'https://x.com/'+xl.replace(/^@/,''):xl,web,tg},location.origin);
-  at(2,'A practice run first, so you never sign something that would fail.');const ask={wallet:U.w,name:f.name,symbol:f.t,uri:up.uri,cut:f.rate*100,buy:b,mintKey:V.res.key};let r=await E().launch(ask);
+  at(2,'A practice run first, so you never sign something that would fail.');const ask={wallet:U.w,name:f.name,symbol:f.t,uri:up.uri,cut:f.rate*100,buy:b,mintKey:slot.key};let r=await E().launch(ask);
   if(r.swap){at(3,`First, a swap: ${num(r.swap.sol,3)} SOL for about ${num(r.swap.pump)} $PUMP, for your first buy.`);await land(await E().send({id:r.swap.id,tx:await sign(r.swap.tx)}));for(let i=0;;i++){try{r=await E().launch({...ask,swapped:true});break}catch(x){if(x.status!==425||i>12)throw x;await new Promise(z=>setTimeout(z,1200))}}}
   at(3,`Pump doesn't charge to create a coin.${r.sol!=null?` Solana takes about ${num(r.sol,3)} SOL${b?' for network costs and account deposits':' for network costs and deposits'}.`:''}${b?` Your first buy gets about ${num(r.got)} $${f.t}.`:''}`);const signed=await sign(r.tx);
-  at(4,'Usually a few seconds.');const o=await E().send({id:r.id,tx:signed});await land(o);
+  at(4,'Usually a few seconds.');sent=true;const o=await E().send({id:r.id,tx:signed});await land(o);
   try{const m=JSON.parse(localStorage.getItem('pc-mine')||'[]');localStorage.setItem('pc-mine',JSON.stringify([r.mint,...m].slice(0,50)))}catch{}hold(r.mint);
   const c=by[r.mint]||soon(r.mint);Object.assign(c,{name:f.name,t:f.t,img:up.image||img,here:true,holder:true,rate:f.rate,about:f.about});c.img=img;c.col=tint;ld.close();refresh();party(c,()=>nav('#coin-'+c.id))}
- catch(x){ld.close();er(x.message||'Something went wrong. Nothing was charged.');$('#le').scrollIntoView({block:'center'})}finally{busyL=false}}
+ catch(x){if(!sent)giveBack(slot);ld.close();er(x.message||'Something went wrong. Nothing was charged.');$('#le').scrollIntoView({block:'center'})}finally{busyL=false}}
 
 /* ---------- routing and events ---------- */
 const toPath=h=>{h=h.slice(1);return'/'+(h==='home'?'':h.replace(/^(coin|docs)-/,'$1/'))},href=h=>CLEAN?toPath(h):h;
@@ -323,7 +334,7 @@ const ADDR=/^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const VIEWS=['home','coin','launch','rewards','docs'];
 function route(){let h=where(),c=null,d='';if(h==='how')h='docs';if(h.startsWith('coin-')){const id=h.slice(5);c=by[id];if(!c&&LIVE&&ADDR.test(id))c=soon(id);h=c?'coin':'home'}if(h.startsWith('docs')){d=h.slice(5);h='docs'}if(!VIEWS.includes(h))h='home';view=h;if(h!=='coin'){cur=null;if(ch){ch.remove();ch=null}document.title={launch:'Launch a coin',rewards:'Rewards'}[h]?{launch:'Launch a coin',rewards:'Rewards'}[h]+' on PumpChain':'PumpChain'}
  for(const v of VIEWS)$('#v-'+v).hidden=v!==h;$$('header nav a').forEach(a=>a.getAttribute('href')==='#'+h?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));$('#hits').hidden=true;
- if(h==='home'){board();facts();king()}if(h==='coin')coin(c);if(h==='rewards')rewards();if(h==='launch'){preview();vdraw();vgo()}else if(V.busy&&!busyL)vstop();if(h==='docs')docs(d);clips();scrollTo(0,0)}
+ if(h==='home'){board();facts();king()}if(h==='coin')coin(c);if(h==='rewards')rewards();if(h==='launch'){V.on=true;vgo();preview();vdraw()}else vgo();if(h==='docs')docs(d);clips();scrollTo(0,0)}
 addEventListener('popstate',()=>{if(!CLEAN)return;spots[here]=scrollY;here=location.href;route();scrollTo(0,spots[here]||0)});document.addEventListener('click',e=>{const a=e.target.closest('a');if(!CLEAN||!a||e.metaKey||e.ctrlKey||e.shiftKey)return;const r=a.getAttribute('href')||'';if(r[0]==='#'){e.preventDefault();nav(r)}else if(a===$('#stage')||a.classList.contains('tp')){e.preventDefault();spots[here]=scrollY;history.pushState(null,'',r);here=location.href;swap(route)}});
 addEventListener('hashchange',route);
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(!e.target.closest('.find'))$('#hits').hidden=true;return}const d=b.dataset;
