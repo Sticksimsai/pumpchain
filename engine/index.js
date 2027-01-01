@@ -13,7 +13,8 @@ globalThis.ENGINE = {
   run(on, mine = []) {
     M.onChange(on); mine.forEach(M.markHere); listen(M.take);
     every(300_000, async () => { const t = await X.terms(); M.start.p = t.vq / t.vt; on('terms', t); }, 'terms');
-    every(45_000, async () => { await M.discover(); M.refollow(); }, 'discover'); setTimeout(M.refollow, 5000); setTimeout(M.refollow, 9000);
+    // on a coin's own page its chart and trades go first
+    setTimeout(() => every(45_000, async () => { await M.discover(); M.refollow(); }, 'discover'), /coin/.test(location.href) ? 9000 : 0); setTimeout(M.refollow, 5000); setTimeout(M.refollow, 9000);
     setTimeout(() => every(60_000, async () => { await M.curves(); await M.enrich(); M.refollow(); on('board'); }, 'curves'), 20_000);
     if (globalThis.PUMPCHAIN?.rpc) every(600_000, M.remember, 'remember');
   },
