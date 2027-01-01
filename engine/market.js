@@ -54,9 +54,10 @@ export async function enrich(list = [...coins.values()]) {
     const l = await getJson(`https://api.dexscreener.com/tokens/v1/solana/${part.map((c) => c.mint).join(',')}`).catch(() => []);
     for (const c of part) {
       const ps = l.filter((p) => p.baseToken?.address === c.mint), p = ps.find((x) => x.quoteToken?.address === PUMP) || ps[0]; if (!p) continue;
-      const f = (k) => { const v = Number(p.priceChange?.[k]); return Number.isFinite(v) && v > -100 ? c.price / (1 + v / 100) : null; }, old = [[864e5, f('h24')], [216e5, f('h6')], [36e5, f('h1')], [3e5, f('m5')]].filter(([ms, v]) => v && now - ms > c.born - 6e5).map(([ms, v]) => [now - ms, v]);
-      if (c.price && old.length) { c.trail = [...old, ...c.trail.filter((x) => x[0] > now - 3e5), [now, c.price]].slice(-400); c.day0 = old[0][1]; }
+      // the launch date comes first: the windows below depend on it
       const since = Math.min(...ps.map((x) => Number(x.pairCreatedAt) || Infinity)); if (since < Infinity) { c.born = Math.min(c.born, since); c.sure = true; }
+      const f = (k) => { const v = Number(p.priceChange?.[k]); return Number.isFinite(v) && v > -100 ? c.price / (1 + v / 100) : null; }, old = [[864e5, f('h24')], [216e5, f('h6')], [36e5, f('h1')], [3e5, f('m5')]].filter(([ms, v]) => v && now - ms > c.born - 6e5).map(([ms, v]) => [now - ms, v]);
+      if (c.price && old.length) { c.trail = [...old, ...c.trail.filter((x) => x[0] > now - 3e5), [now, c.price]].slice(-400); } if (c.price) c.day0 = f('h24') || c.day0;
       const vol = ps.reduce((n, x) => n + (Number(x.volume?.h24) || 0), 0); if (vol > c.vol) c.vol = vol;
       c.name ||= p.baseToken.name; c.symbol ||= p.baseToken.symbol; if (/^https:/.test(p.info?.imageUrl || '')) { c.img ||= p.info.imageUrl; c.alt = p.info.imageUrl; }
       const soc = (t) => p.info?.socials?.find((x) => x.type === t)?.url; if (soc('twitter')) c.x ||= safeUrl(soc('twitter')); if (soc('telegram')) c.tg ||= safeUrl(soc('telegram')); if (p.info?.websites?.[0]?.url) c.web ||= safeUrl(p.info.websites[0].url);
