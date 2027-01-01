@@ -457,12 +457,12 @@ let tossN=0,tossX=0;
 function toss(){const v=$('#hv'),box=$('#toss');if(!fx||document.hidden||!v.offsetParent||box.childElementCount>3)return;const r=v.getBoundingClientRect();if(r.bottom<120||r.top>innerHeight-80)return;
  const L=coins.filter(c=>c.live?c.img&&c.t!=='…':c.toy||c.img).sort((a,b)=>(b.here?1:0)-(a.here?1:0)||b.vol-a.vol).slice(0,16);if(!L.length)return;const c=L[tossN++%L.length],W=v.offsetWidth,H=v.offsetHeight,wide=innerWidth>960,S=Math.max(62,Math.min(96,W*.075));
  Object.assign(box.style,{left:v.offsetLeft+'px',top:v.offsetTop+'px',width:W+'px',height:H+'px'});tossX=(tossX+.38+Math.random()*.12)%1;
- const lo=wide?.58:.14,hi=wide?.93:.86,x0=W*(lo+(hi-lo)*tossX),dx=W*(wide?.05:.08)*(x0>W*(lo+hi)/2?-1:1),y0=H*(wide?.84:.9),up=H*(.56+Math.random()*.12),tl=(Math.random()-.5)*36,e=document.createElement('a');
+ const lo=wide?.58:.14,hi=wide?.93:.86,x0=W*(lo+(hi-lo)*tossX),dx=W*(wide?.05:.08)*(x0>W*(lo+hi)/2?-1:1),y0=H*(wide?.84:.9),up=H*(.67+Math.random()*.06),tl=(Math.random()-.5)*36,e=document.createElement('a');
  e.href='#coin-'+c.id;e.tabIndex=-1;e.style.setProperty('--s',S+'px');e.innerHTML=av(c)+`<b>$${esc(c.t)}</b>`;const im=e.querySelector('img');if(im)im.loading='eager';
  const go=()=>{box.append(e);const K=[];for(let i=0;i<=24;i++){const t=i/24,h=1-(2*t-1)**2,s=Math.min(1,t*7,(1-t)*7);K.push({transform:`translate(${(x0+dx*t).toFixed(1)}px,${(y0-up*h).toFixed(1)}px) rotate(${(tl*(1-2*t)).toFixed(1)}deg) scale(${s.toFixed(3)})`})}
   const a=e.animate(K,{duration:3000,fill:'both'});a.onfinish=()=>e.remove();e.onpointerenter=()=>a.pause();e.onpointerleave=()=>a.play()};
  if(im&&!im.complete){im.addEventListener('load',go,{once:true})}else go()}
-setInterval(toss,1500);
+setInterval(toss,2400);
 const start=d=>{$('#hv').dataset.v=innerWidth<=620?'pit-m':'pit';if(LIVE)goLive();d?.v?.forEach((x,i)=>{if(x)$('#'+ids[i]).value=x});try{if(localStorage.getItem('pc-fx')==='0')fx=false}catch{}$('#fx').checked=fx;document.body.classList.toggle('nofx',!fx);preview();balances();if(!LIVE){for(const c of coins.slice(0,10))if(c.tx[0]){const x=c.tx[0];tape(c,`${x.w.slice(0,4)} ${x.b?'bought':'sold'} ${usd(x.q*PX.PUMP)} <b>$${c.t}</b>`,x.b?'b':'s',true)}newest()}route()};
 hot?.ready?hot.ready(start):start(hot?.data);
 const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js';s.onload=()=>cur&&chart();s.onerror=()=>{const e=$('#chart');if(e)e.innerHTML='<p class="mut" style="padding:40px 16px">The chart library did not load. Refresh to try again.</p>'};document.head.append(s);

@@ -18,3 +18,13 @@ All from Wikimedia Commons, found with its "No restrictions" licence filter (pub
 | CAPY | Capybara eating, Drusillas Park 2024-12-18.jpg |
 | HAMMY | Hammy the Syrian Hamster.jpg |
 | POSSM | 8 month old Virginia Opossum (Didelphis virginiana).jpg |
+
+## Home page film
+
+These need credit, which is on the site at Docs > Photo credits.
+
+| Sticker | By | Licence | File |
+|---|---|---|---|
+| PUNCH | Daiei Onoguchi | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Punch_the_Monkey_Ichikawa_City_Zoo_2026_2.png |
+| MOO | MGR Online VDO | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Moo_deng_%E0%B8%AB%E0%B8%A1%E0%B8%B9%E0%B9%80%E0%B8%94%E0%B9%89%E0%B8%87_(2024-09-14)_-_img.jpg |
+| PNUT | JoLeungWiki | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Eastern_Gray_Squirrel_Creditview_Wetlands_02.jpg |
