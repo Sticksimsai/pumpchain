@@ -56,6 +56,8 @@ export async function enrich(list = [...coins.values()]) {
       const ps = l.filter((p) => p.baseToken?.address === c.mint), p = ps.find((x) => x.quoteToken?.address === PUMP) || ps[0]; if (!p) continue;
       // the launch date comes first: the windows below depend on it
       const since = Math.min(...ps.map((x) => Number(x.pairCreatedAt) || Infinity)); if (since < Infinity) { c.born = Math.min(c.born, since); c.sure = true; }
+      // pool balances alone read low (Pump adds virtual reserves), so the listed price wins until a trade is seen
+      const px = p.quoteToken?.address === PUMP ? Number(p.priceNative) : 0; if (px > 0 && c.grad && now - c.bump > 60_000) c.price = px;
       const f = (k) => { const v = Number(p.priceChange?.[k]); return Number.isFinite(v) && v > -100 ? c.price / (1 + v / 100) : null; }, old = [[864e5, f('h24')], [216e5, f('h6')], [36e5, f('h1')], [3e5, f('m5')]].filter(([ms, v]) => v && now - ms > c.born - 6e5).map(([ms, v]) => [now - ms, v]);
       if (c.price && old.length) { c.trail = [...old, ...c.trail.filter((x) => x[0] > now - 3e5), [now, c.price]].slice(-400); } if (c.price) c.day0 = f('h24') || c.day0;
       const vol = ps.reduce((n, x) => n + (Number(x.volume?.h24) || 0), 0); if (vol > c.vol) c.vol = vol;
