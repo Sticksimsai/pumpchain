@@ -38,7 +38,7 @@ async function page(n, sort) {
     const c = add(mint, { name: t?.name, symbol: t?.symbol, img: /^https:/.test(t?.image_url || '') && !/missing/.test(t.image_url) ? t.image_url : null, gt: a.address, amm, liq: Number(a.reserve_in_usd) || 0 });
     // Gecko's % and dollar price are quoted for the token we asked about, so the coin's own change is worked out from its price history.
     c.vol = v; c.tx = (a.transactions?.h24?.buys || 0) + (a.transactions?.h24?.sells || 0);
-    const at = Date.parse(a.pool_created_at); if (at) c.born = Math.min(c.born, at);
+    const at = Date.parse(a.pool_created_at); if (at) { c.born = Math.min(c.born, at); c.sure = true; }
     const p = Number(a.base_token_price_quote_token); if (p > 0 && (!c.price || (amm && Date.now() - c.bump > 60_000))) c.price = p;
     if (amm) { c.grad = true; c.pool = a.address; pools.set(a.address, mint); }
     trail(c);
@@ -56,6 +56,7 @@ export async function enrich(list = [...coins.values()]) {
       const ps = l.filter((p) => p.baseToken?.address === c.mint), p = ps.find((x) => x.quoteToken?.address === PUMP) || ps[0]; if (!p) continue;
       const f = (k) => { const v = Number(p.priceChange?.[k]); return Number.isFinite(v) && v > -100 ? c.price / (1 + v / 100) : null; }, old = [[864e5, f('h24')], [216e5, f('h6')], [36e5, f('h1')], [3e5, f('m5')]].filter(([ms, v]) => v && now - ms > c.born - 6e5).map(([ms, v]) => [now - ms, v]);
       if (c.price && old.length) { c.trail = [...old, ...c.trail.filter((x) => x[0] > now - 3e5), [now, c.price]].slice(-400); c.day0 = old[0][1]; }
+      const since = Math.min(...ps.map((x) => Number(x.pairCreatedAt) || Infinity)); if (since < Infinity) { c.born = Math.min(c.born, since); c.sure = true; }
       const vol = ps.reduce((n, x) => n + (Number(x.volume?.h24) || 0), 0); if (vol > c.vol) c.vol = vol;
       c.name ||= p.baseToken.name; c.symbol ||= p.baseToken.symbol; if (/^https:/.test(p.info?.imageUrl || '')) c.img ||= p.info.imageUrl;
       const soc = (t) => p.info?.socials?.find((x) => x.type === t)?.url; if (soc('twitter')) c.x ||= safeUrl(soc('twitter')); if (soc('telegram')) c.tg ||= safeUrl(soc('telegram')); if (p.info?.websites?.[0]?.url) c.web ||= safeUrl(p.info.websites[0].url);
@@ -99,7 +100,7 @@ export function take(list, sig) {
   for (const { kind, e } of list) {
     if (kind === 'create') {
       if (String(e.quoteMint) !== PUMP) continue;
-      const c = add(String(e.mint), { name: e.name, symbol: e.symbol, born: Date.now(), by: String(e.user), maker: String(e.user), cut: Number(e.creatorFeeBps || 0) / 1e4, holder: Boolean(e.isHolderReward), vq: Number(e.virtualQuoteReserves) / D6, vt: Number(e.virtualTokenReserves) / D6 });
+      const c = add(String(e.mint), { name: e.name, symbol: e.symbol, born: Date.now(), sure: true, by: String(e.user), maker: String(e.user), cut: Number(e.creatorFeeBps || 0) / 1e4, holder: Boolean(e.isHolderReward), vq: Number(e.virtualQuoteReserves) / D6, vt: Number(e.virtualTokenReserves) / D6 });
       if (c.vt) c.price = c.vq / c.vt; c.uri = e.uri; trail(c); naming(() => describe(c, e.uri)).catch(() => {}).finally(() => shown(c) && tell('coin', slim(c)));
     } else if (kind === 'trade') {
       if (String(e.quoteMint) !== PUMP) continue;
@@ -132,7 +133,7 @@ async function fill(c) { // a coin we met through a trade, before any index knew
 /* ---------- what pages get ---------- */
 const r = (n, d = 6) => (n ? Number(n.toPrecision(d)) : 0);
 export function change(c) { const l = c.trail, day = Date.now() - 864e5; if (c.day0 > 0) return (c.price / c.day0 - 1) * 100; if (c.vt && c.born > day && !c.grad) { if (start.p) return (c.price / start.p - 1) * 100; } return l.length > 1 && l[0][0] < Date.now() - 36e5 ? (c.price / l[0][1] - 1) * 100 : null; }
-export const slim = (c) => ({ m: c.mint, n: c.name, s: c.symbol, i: c.img, b: c.born, c: c.cut, h: c.holder, g: r(c.progress, 4), d: c.grad, p: r(c.price, 8), v: Math.round(c.vol), l: Math.round(c.liq || 0), x: c.tx, u: c.bump, e: here.has(c.mint) || undefined, q: change(c) === null ? null : r(change(c), 4), k: c.trail.filter((_, i, a) => i % Math.ceil(a.length / 40) === 0 || i === a.length - 1).map((x) => [Math.round(x[0] / 1000), r(x[1], 4)]) });
+export const slim = (c) => ({ m: c.mint, n: c.name, s: c.symbol, i: c.img, b: c.born, z: c.sure || undefined, c: c.cut, h: c.holder, g: r(c.progress, 4), d: c.grad, p: r(c.price, 8), v: Math.round(c.vol), l: Math.round(c.liq || 0), x: c.tx, u: c.bump, e: here.has(c.mint) || undefined, q: change(c) === null ? null : r(change(c), 4), k: c.trail.filter((_, i, a) => i % Math.ceil(a.length / 40) === 0 || i === a.length - 1).map((x) => [Math.round(x[0] / 1000), r(x[1], 4)]) });
 export function board() {
   const all = [...coins.values()].filter((c) => shown(c) && c.name && c.pumpPair !== false && (c.holder || c.cut || c.vol > 0 || c.bump));
   const top = (f, n) => [...all].sort((a, b) => f(b) - f(a)).slice(0, n);
