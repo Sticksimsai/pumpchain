@@ -30,7 +30,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;ba
 .ske{height:244px;animation:ske 1.1s ease-in-out infinite alternate}@keyframes ske{to{background:var(--up2)}}.hb{color:var(--dk);background:var(--mint);border-radius:6px;padding:1px 6px;font-size:12px}
 .demo .ld{display:inline-block!important;width:9px;height:9px;border-radius:50%;background:#ffb35c;margin-right:8px}.demo .ld.on{background:var(--green)}
 #conn.on{background:var(--up2);color:var(--ink);padding:0 14px 0 8px}#conn.on:hover{background:#323643}#conn img{width:30px;height:30px;border-radius:9px}
-#stage .im .av{width:min(74%,320px);aspect-ratio:1;margin:auto;border-radius:44px;border:10px solid #fff}.king .kv .av{border:7px solid #fff}
+#stage .im .av{width:min(74%,320px);aspect-ratio:1;margin:auto;border-radius:44px;border:10px solid #fff}
 #chart{position:relative}.cwait{position:absolute;inset:0;display:grid;place-items:center;z-index:3}.ms{background:var(--up2);border:0;border-radius:9px;min-height:40px;padding:0 8px;font-weight:600}
 td a:hover{color:var(--mint)}
 .dg{display:inline-block;font-style:normal;white-space:pre}
@@ -88,9 +88,7 @@ header nav{display:flex}header nav a{display:flex;align-items:center;min-height:
 #stage .new .st{animation:s1 .5s cubic-bezier(.2,1.5,.4,1)}#stage .new .im{animation:s2 .55s cubic-bezier(.25,1.6,.45,1)}#stage .new .tag{animation:s3 .3s .1s cubic-bezier(.2,.9,.3,1) backwards}#stage .new .lb span:last-child{animation:s4 .35s .26s cubic-bezier(.3,1.7,.5,1) backwards}
 @keyframes s1{0%{scale:.1;rotate:-40deg}}@keyframes s2{0%{scale:.3;rotate:22deg}55%{scale:1.08 .94;rotate:-3deg}}@keyframes s3{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0)}}@keyframes s4{0%{scale:0}}
 #stage .fl{animation:fl 4s ease-in-out infinite alternate}@keyframes fl{0%{transform:rotate(-2.5deg) translateY(6px)}100%{transform:rotate(2.5deg) translateY(-8px)}}
-.king{display:grid;grid-template-columns:200px minmax(0,1fr) 300px;gap:32px;align-items:center;background:var(--yel);color:#0c0d10;border-radius:32px;padding:26px 36px 26px 26px;margin:16px 0 0;position:relative;overflow:hidden}.king .kv{height:176px;display:grid;place-items:center}.king .kv img{width:210px;margin:-20px 0}.king .kv .av{width:160px;height:160px;border-radius:30px}.king h2{font-size:40px;letter-spacing:-.04em}.king p{font-weight:500;margin:6px 0 16px}.king .btn{background:#0c0d10;color:#fff}.king b.n{font:600 52px/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.045em;display:block;margin:2px 0 14px}.king .pg{background:#0c0d1026}.king .pg i{background:#0c0d10}.king .sm{display:block;margin-top:8px;font-weight:500}
 .kt{display:inline-flex;gap:8px;align-items:center;font-weight:600}.kt svg{width:26px;height:22px}.kt svg{animation:cr 3s ease-in-out infinite}@keyframes cr{0%,80%,100%{rotate:0deg;translate:0}86%{rotate:-9deg;translate:0 -4px}93%{rotate:8deg;translate:0 -2px}}
-@media(max-width:900px){.king{grid-template-columns:120px minmax(0,1fr);gap:18px;padding:20px;border-radius:26px}.king .kv{height:120px}.king .kv img{width:140px}.king .kv .av{width:110px;height:110px}.king h2{font-size:28px}.king>:last-child{grid-column:1/-1}}
 .hero .in .row{gap:14px 26px;margin-top:34px}
 .cta{position:relative;display:inline-flex;align-items:center;gap:15px;height:84px;padding:0 32px 0 13px;border-radius:28px;border:6px solid #fff;background:var(--yel);color:#0c0d10;font:700 28px/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.04em;white-space:nowrap;rotate:-2deg;box-shadow:0 9px 0 var(--dk);transition:transform .16s cubic-bezier(.3,1.7,.5,1),box-shadow .16s cubic-bezier(.3,1.7,.5,1),rotate .25s cubic-bezier(.3,1.7,.5,1);animation:nudge 6s 3s ease-in-out infinite}
 .cta i{width:52px;height:52px;flex:none}.cta svg{display:block;width:100%;height:100%;overflow:visible}.cta:hover{rotate:0deg;transform:translateY(-4px);box-shadow:0 13px 0 var(--dk)}.cta:hover i{animation:flip .7s cubic-bezier(.3,1.2,.4,1)}.cta:active{transform:translateY(9px);box-shadow:0 0 0 var(--dk);transition-duration:.05s}.hero .cta:focus-visible{outline:4px solid var(--dk);outline-offset:4px}
@@ -103,6 +101,35 @@ header nav{display:flex}header nav a{display:flex;align-items:center;min-height:
 <div class="wrap">
 <div class="hero"><div class="in"><h1>Every coin pays its holders in $PUMP</h1><p>Launch on Pump, trade against $PUMP, and share a cut of every buy and sell.</p><div class="row"><a class="cta" href="#launch"><i></i><span>Launch a coin</span></a><button class="exp" id="toboard"><i class="live"></i><span id="exn">Explore coins</span></button></div></div>
 <a id="stage" href="#home" aria-label="Latest traded coin"></a></div>
+<style>
+.sec{margin:64px 0 0}.sec h2{font-size:40px;letter-spacing:-.04em}
+.how{display:grid;gap:14px;margin-top:20px}.how>div{display:flex;gap:14px}.how>div>*{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:space-between;text-align:left;padding:0;border-radius:26px;overflow:hidden;position:relative;color:#0c0d10;background:var(--c);isolation:isolate}
+.how video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--c)}.how .w video{-webkit-mask:linear-gradient(transparent,#000 16%);mask:linear-gradient(transparent,#000 16%)}
+.how .tx{padding:22px 22px 8px;display:block}.how h3{font-size:23px;letter-spacing:-.03em;line-height:1.1;margin:0 0 7px}.how .tx span{display:block;line-height:1.42;font-size:15.5px;font-weight:500;text-wrap:pretty}
+.how .fm{--c:var(--panel);color:var(--ink);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}.how .fm:hover{transform:translateY(-4px)}.how .fm .tx span{color:var(--mut)}
+.how .big{flex:2.15 1 0}.how .big video{height:100%;aspect-ratio:16/9;object-position:0 50%}.how .big h3{position:absolute;left:20px;top:20px;z-index:2;margin:0;background:#0c0d10;color:#fff;font-size:30px;letter-spacing:-.045em;padding:9px 15px 11px;border-radius:13px;rotate:-2deg}
+.how .fz{flex-grow:1.36}
+.king{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.28fr);background:var(--yel);color:#0c0d10;border-radius:32px;margin:64px 0 0;position:relative;overflow:hidden;min-height:400px;isolation:isolate}
+.king .kx{padding:40px 0 40px 44px;position:relative;z-index:2;align-self:center}.king h2{font-size:clamp(36px,4.6vw,58px);line-height:1;letter-spacing:-.05em;margin:14px 0 8px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding-bottom:.08em}.king .kl{font-weight:500;font-size:17px}
+.kd{display:flex;flex-wrap:wrap;gap:10px 30px;margin:24px 0 20px}.kd b{display:block;font:600 30px/1.1 "Inter Tight",Inter,sans-serif;letter-spacing:-.04em}.kd span{font-size:14.5px;font-weight:500}
+.king .pg{background:#0c0d1024;height:16px;border-radius:9px;max-width:440px}.king .pg i{background:#0c0d10;border-radius:9px}.king .kp{font-size:14.5px;font-weight:500;margin:8px 0 22px}.king .btn{background:#0c0d10;color:#fff;min-height:54px;padding:0 26px;font-size:17px;border-radius:17px}.king .btn:hover{background:#2b2c31}.king :focus-visible{outline-color:#0c0d10}
+.hill{position:relative;min-height:400px}.hill svg.hl{position:absolute;inset:0;width:100%;height:100%}.hill .ray{position:absolute;left:46%;top:36%;width:1100px;height:1100px;margin:-550px;border-radius:50%;background:repeating-conic-gradient(#fff3 0 9deg,transparent 9deg 18deg);-webkit-mask:radial-gradient(#000 20%,transparent 68%);mask:radial-gradient(#000 20%,transparent 68%);animation:ray 70s linear infinite}@keyframes ray{to{rotate:1turn}}.nofx .ray{animation:none}
+.hill a{position:absolute;display:block;translate:-50% -100%;text-align:center}.hill .av{margin:auto;border:5px solid #fff;border-radius:22px;width:78px;height:78px;transition:transform .25s cubic-bezier(.3,1.7,.5,1)}.hill a:hover .av{transform:translateY(-6px) rotate(-4deg)}
+.hill .k1 .av{width:184px;height:184px;border-radius:46px;border-width:9px}.hill .k1 .cw1{position:absolute;left:50%;top:-52px;width:92px;margin-left:-46px;z-index:2;rotate:-7deg;transform-origin:50% 100%;animation:cr 3.4s ease-in-out infinite}.nofx .cw1{animation:none}
+.hill .cp{position:absolute;left:50%;top:calc(100% + 9px);translate:-50% 0;white-space:nowrap;font-size:14px;line-height:1.25;font-weight:500}.hill .cp b{display:block;font-weight:700;max-width:92px;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:900px){.sec,.king{margin-top:44px}.sec h2{font-size:32px}.how>div{flex-wrap:wrap}.how>div>*{flex:1 1 calc(50% - 7px)!important}.how .fm{flex-basis:100%!important}.how .big video{height:auto}.how .tx{padding:17px 16px 6px}.how h3{font-size:20px}.how .tx span{font-size:15px}.how .big h3{font-size:25px;left:14px;top:14px}
+.king{grid-template-columns:minmax(0,1fr);border-radius:26px}.hill{order:-1;min-height:0;height:330px}.king .kx{padding:22px 22px 26px}.kd{gap:10px 22px}.kd b{font-size:26px}.hill .k1 .av{width:136px;height:136px;border-radius:36px;border-width:8px}.hill .k1 .cw1{width:72px;margin-left:-36px;top:-41px}.hill .av{width:60px;height:60px;border-radius:18px;border-width:4px}.hill .cp{font-size:13px}.hill .cp b{max-width:74px}}
+</style>
+<div class="sec"><div class="row sp"><h2>How it works</h2><a class="btn" href="#docs">Read the docs</a></div><div class="how" id="films"><div>
+<button class="fm big" data-film="launch" aria-label="Play with sound: Launch anything"><h3>Launch anything</h3><video muted loop playsinline preload="none" data-v="launch-loop" data-p="launch"></video></button>
+<div class="w" style="--c:#94d6f8"><div class="tx"><h3>Pairs with $PUMP</h3><span>Every coin is priced in $PUMP. Pay in SOL or USDC and it swaps for you.</span></div><video muted loop playsinline preload="none" data-v="pair"></video></div>
+<div class="w" style="--c:#f8db51"><div class="tx"><h3>Trades on a curve</h3><span>Buys push the price up. Sell out the curve and it moves to PumpSwap.</span></div><video muted loop playsinline preload="none" data-v="trade"></video></div>
+</div><div>
+<button class="fm fz" data-film="bump" aria-label="Play with sound: Buy it. Bump it."><span class="tx"><h3>Buy it. Bump it.</h3><span>Every trade shakes the coin and sends it to the top of the board.</span></span><video muted loop playsinline preload="none" data-v="bump-loop" data-p="bump"></video></button>
+<div class="w" style="--c:#c0a7fb"><div class="tx"><h3>Takes a holder cut</h3><span>The creator sets it once at launch, up to 1% of each trade.</span></div><video muted loop playsinline preload="none" data-v="cut"></video></div>
+<div class="w" style="--c:#f49dbd"><div class="tx"><h3>Pays the holders</h3><span>Pump sends the $PUMP to eligible wallets. Nothing to claim.</span></div><video muted loop playsinline preload="none" data-v="pay"></video></div>
+<button class="fm fz" data-film="paid" aria-label="Play with sound: You get paid"><span class="tx"><h3>You get paid</h3><span>The more a coin trades, the more $PUMP its holders share.</span></span><video muted loop playsinline preload="none" data-v="paid-loop" data-p="paid"></video></button>
+</div></div></div>
 <div class="king" id="king"></div>
 <div class="facts"><div><b id="f1"></b><span class="mut sm" id="f1l">$PUMP sent to holders</span></div><div><b id="f2"></b><span class="mut sm">volume, 24h</span></div><div><b id="f3"></b><span class="mut sm" id="f3l">coins launched</span></div><div><b id="f4">0.01% to 1%</b><span class="mut sm">holder cut, set at launch</span></div></div>
 <style>
@@ -123,15 +150,7 @@ header nav{display:flex}header nav a{display:flex;align-items:center;min-height:
 </style>
 <div class="row sp tools" id="btop"><h2>Live board</h2><div class="row" style="flex-wrap:wrap"><div class="seg" id="tabs"><button data-t="bump">Bumped</button><button data-t="hot">Trending</button><button data-t="new">New</button><button data-t="near">Almost graduated</button><button data-t="grad">Graduated</button><button data-t="pay">Top paying</button><button data-t="here">PumpChain</button><button data-t="star">Watching</button></div><div class="seg" id="lay"><button data-l="">Grid</button><button data-l="list">List</button></div></div></div>
 <div id="board"></div>
-<style>.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}.how video{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:20px;display:block;background:var(--up2)}.how h3{margin:14px 0 4px;font-size:20px}.sec{margin-top:88px}.sec h2{font-size:40px;letter-spacing:-.04em}
-.films{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}.film{position:relative;display:block;padding:0;border-radius:20px;overflow:hidden;text-align:left;aspect-ratio:16/9;background:var(--panel)}.film video,.film img{width:100%;height:100%;display:block;object-fit:cover}.fw p{font:600 20px "Inter Tight",Inter,sans-serif;letter-spacing:-.015em;margin-top:12px}.film{width:100%}.film span{position:absolute;right:14px;top:14px;display:grid;place-items:center;width:52px;height:52px;padding-left:4px;background:#fff;border-radius:50%;transition:scale .2s cubic-bezier(.3,1.8,.5,1)}.film:hover span{scale:1.08}
-@media(max-width:900px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}.films{grid-template-columns:minmax(0,1fr)}.sec h2{font-size:32px}.sec{margin-top:60px}}</style>
-<div class="sec"><div class="row sp"><h2>How it works</h2><a class="btn" href="#docs">Read the docs</a></div><div class="how">
-<div><video muted loop playsinline preload="none" data-v="pair"></video><h3>Pairs with $PUMP</h3><p class="mut">Every coin is priced in $PUMP. Pay in SOL or USDC and it swaps for you.</p></div>
-<div><video muted loop playsinline preload="none" data-v="trade"></video><h3>Trades on a curve</h3><p class="mut">Buys push the price up. Sell out the curve and it moves to PumpSwap.</p></div>
-<div><video muted loop playsinline preload="none" data-v="cut"></video><h3>Takes a holder cut</h3><p class="mut">The creator sets it once at launch, up to 1% of each trade.</p></div>
-<div><video muted loop playsinline preload="none" data-v="pay"></video><h3>Pays the holders</h3><p class="mut">Pump sends the $PUMP to eligible wallets. Nothing to claim.</p></div></div></div>
-<div class="sec"><h2>Watch</h2><div class="films" id="films"></div></div></div>
+</div>
 </section>
 
 <section id="v-coin" hidden>
