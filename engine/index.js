@@ -9,7 +9,7 @@ import * as X from './trade.js';
 const every = async (ms, f, name) => { for (;;) { if (!document.hidden) try { await f(); } catch (e) { console.warn(name, e.message); } await wait(ms); } };
 globalThis.ENGINE = {
   PUMP, feed, usd: M.usd, start: M.start, board: M.board, looking: M.looking, detail: M.detail, candles: M.candles, wallet: M.wallet, slim: (m) => { const c = M.get(m); return c && M.slim(c); },
-  quote: X.quote, trade: X.trade, launch: X.launch, upload: X.upload, store: X.store, send: X.send, status: X.status, terms: X.terms,
+  quote: X.quote, trade: X.trade, launch: X.launch, mintKey: X.mintKey, upload: X.upload, store: X.store, send: X.send, status: X.status, terms: X.terms,
   run(on, mine = []) {
     M.onChange(on); mine.forEach(M.markHere); listen(M.take);
     every(300_000, async () => { const t = await X.terms(); M.start.p = t.vq / t.vt; on('terms', t); }, 'terms');

@@ -1,6 +1,7 @@
 // Quotes, trades and launches. Everything is built here, rehearsed against the live chain, and signed only by the visitor's wallet.
 import bs58 from 'bs58';
 import { ed25519 as ed } from '@noble/curves/ed25519';
+import { sha512 } from '@noble/hashes/sha2';
 import { getJson, cached, bad } from './util.js';
 import { w, P, SDK, T, BN, T22, PUMP, PUMP_KEY, ADDRESS, rpc, accounts, tokenAmount } from './chain.js';
 import * as M from './market.js';
@@ -138,6 +139,14 @@ export async function upload(b, site) { // b.image: Uint8Array under 100 KB, b.t
 }
 const canLaunch = ({ global: g }) => g.isHolderRewardEnabled && g.creatorFeeConfigurable && g.createV2Enabled !== false;
 export const terms = async () => { const s = await settings(), c = P.newBondingCurve(s.global, PUMP_KEY, s.quoteControl, new BN(100), true); return { open: Boolean(canLaunch(s)), maxCut: Math.min(300, Number(s.global.maxConfigurableCreatorFeeBps)) / 1e4, vq: Number(c.virtualQuoteReserves) / 1e6, vt: Number(c.virtualTokenReserves) / 1e6 }; };
+// The coin's own key signs once, to create it, and is then forgotten. A chosen address comes as a plain curve scalar from vanity.js.
+const N = ed.CURVE.n, num = (le) => BigInt(`0x${Buffer.from(le).reverse().toString('hex')}`), le32 = (n) => Buffer.from(n.toString(16).padStart(64, '0'), 'hex').reverse();
+export function mintKey(scalar) {
+  if (!scalar) { const k = w.Keypair.generate(); return { publicKey: k.publicKey, sign: (m) => ed.sign(m, k.secretKey.slice(0, 32)) }; }
+  const a = BigInt(scalar); if (!(a > 0n && a < N)) throw bad('That address didn’t come through right. Find another one.');
+  const A = ed.ExtendedPoint.BASE.multiply(a).toRawBytes();
+  return { publicKey: new w.PublicKey(A), sign(m) { const r = num(crypto.getRandomValues(new Uint8Array(64))) % N || 1n, R1 = ed.ExtendedPoint.BASE.multiply(r).toRawBytes(), h = num(sha512(join(R1, A, m))) % N; return new Uint8Array(join(R1, le32((r + h * a) % N))); } };
+}
 export async function launch(b) {
   const user = key(b.wallet), s = await settings(); if (!canLaunch(s)) throw bad('Pump has paused holder-paying launches for now. Try again later.', 503);
   const name = text(b.name), symbol = text(b.symbol).replace(/^\$/, '').toUpperCase(), cut = Math.round(Number(b.cut) * 100), spend = Number(b.buy) || 0;
@@ -145,7 +154,7 @@ export async function launch(b) {
   if (!(cut >= 1 && cut <= Math.min(300, Number(s.global.maxConfigurableCreatorFeeBps)))) throw bad('Pick a holder cut between 0.01% and 3%.');
   if (!/^https:\/\/[\w./-]{10,80}$/.test(b.uri || '')) throw bad('Add a picture first.');
   if (!(spend >= 0 && spend < 1e9)) throw bad('Check the first buy.');
-  const mint = w.Keypair.generate(), creatorFeeBps = new BN(cut), ixs = [await SDK.createV2Instruction({ mint: mint.publicKey, name, symbol, uri: b.uri, creator: user, user, mayhemMode: false, holderReward: true, quoteMint: PUMP_KEY, quoteTokenProgram: T22, creatorFeeBps })];
+  const mint = mintKey(b.mintKey), creatorFeeBps = new BN(cut), ixs = [await SDK.createV2Instruction({ mint: mint.publicKey, name, symbol, uri: b.uri, creator: user, user, mayhemMode: false, holderReward: true, quoteMint: PUMP_KEY, quoteTokenProgram: T22, creatorFeeBps })];
   let got = 0;
   if (spend) {
     const raw = new BN(Math.floor(spend * 1e6)), [acc, sol] = await accounts([T.getAssociatedTokenAddressSync(PUMP_KEY, user, true, T22), user]), short = raw.sub(new BN(tokenAmount(acc).toString()));
@@ -179,7 +188,7 @@ export async function send({ id, tx }) {
     const got = w.TransactionMessage.decompile(t.message).instructions; let i = 0; for (const x of got) if (i < p.ixs.length && same(x, p.ixs[i])) i++;
     const own = (x) => x.programId.equals(w.ComputeBudgetProgram.programId);
     if (i < p.ixs.length && p.ixs.filter((x) => !own(x)).some((x) => !got.some((y) => same(x, y)))) throw bad('Your wallet changed the launch. Nothing was charged.');
-    t.sign([p.mint]);
+    t.addSignature(p.mint.publicKey, p.mint.sign(t.message.serialize()));
   }
   if (!t.signatures[0]?.some(Boolean)) throw bad('Your wallet didn’t sign it. Nothing was charged.');
   const sig = bs58.encode(t.signatures[0]);
